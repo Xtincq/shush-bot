@@ -9,6 +9,7 @@ import { resolveCommandAlias, resolveSubcommandAlias } from '../config/commands/
 import { getPrefixRestriction } from '../config/commands/prefixRestrictions.js';
 import { getGuildConfig } from '../services/config/guildConfig.js';
 import { getCommandPrefix, getBotMessage, isBotOwner, isCommandCategoryEnabled, isMaintenanceMode } from '../config/bot.js';
+import { recordOrbsMessage } from '../services/orbsService.js';
 import { enforceAbuseProtection, formatCooldownDuration } from '../utils/abuseProtection.js';
 import { createEmbed } from '../utils/embeds.js';
 import { isCommandEnabled } from '../services/commandAccessService.js';
@@ -31,9 +32,29 @@ export default {
       logger.debug(`Message received from ${message.author.tag}: ${message.content}`);
 
       const countingProcessed = await handleCountingGame(message, client);
-      if (countingProcessed) {
-        return;
-      }
+
+if (!countingProcessed) {
+  try {
+    const orbResult = await recordOrbsMessage(
+      client,
+      message.guild.id,
+      message.author.id
+    );
+
+    if (orbResult.awarded > 0) {
+      logger.info(
+        `${message.author.tag} earned ${orbResult.awarded} Orbs! Total: ${orbResult.balance}`
+      );
+    }
+  } catch (error) {
+    logger.error('Error recording Orbs message:', error);
+  }
+}
+
+if (countingProcessed) {
+  return;
+}
+      
 
       await handlePrefixCommand(message, client);
 
