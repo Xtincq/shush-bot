@@ -173,7 +173,7 @@ function createPageEmbed(targetUser, requestingUser, orbsData, page) {
             {
                 name: 'ℹ️ Requirements',
                 value:
-                    'You are AFK in a voice channel.'
+                    'You are AFK in a voice channel.',
                 inline: false,
             }
         );
