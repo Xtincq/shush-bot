@@ -1,35 +1,77 @@
 
-const MESSAGE_MILESTONE = 500;
-const ORBS_PER_MILESTONE = 30;
+import { logger } from '../utils/logger.js';
 
-// Prevent simultaneous messages from overwriting each other's progress.
+const MESSAGE_MILESTONE = 100;
+const ORBS_PER_MILESTONE = 10;
+
+const ACTIVE_VOICE_INTERVAL_MS = 60 * 60 * 1000;
+const ACTIVE_VOICE_REWARD = 50;
+
+const INACTIVE_VOICE_INTERVAL_MS = 4 * 60 * 60 * 1000;
+const INACTIVE_VOICE_REWARD = 75;
+
+const VOICE_CHECK_INTERVAL_MS = 60 * 1000;
+
 const userQueues = new Map();
+const voiceSessions = new Map();
+const trackerIntervals = new WeakMap();
 
 function getOrbsKey(guildId, userId) {
     return `temp:orbs:${guildId}:${userId}`;
 }
 
-export async function getOrbsData(client, guildId, userId) {
-    const key = getOrbsKey(guildId, userId);
+function getSessionKey(guildId, userId) {
+    return `${guildId}:${userId}`;
+}
 
-    const data = await client.db.get(key, null);
+async function runForUser(guildId, userId, task) {
+    const key = getSessionKey(guildId, userId);
+    const previousTask = userQueues.get(key) || Promise.resolve();
+
+    const currentTask = previousTask
+        .catch(() => {})
+        .then(task);
+
+    userQueues.set(key, currentTask);
+
+    try {
+        return await currentTask;
+    } finally {
+        if (userQueues.get(key) === currentTask) {
+            userQueues.delete(key);
+        }
+    }
+}
+
+export async function getOrbsData(client, guildId, userId) {
+    const data = await client.db.get(
+        getOrbsKey(guildId, userId),
+        null
+    );
 
     return {
         messages: Math.max(0, Number(data?.messages) || 0),
         balance: Math.max(0, Number(data?.balance) || 0),
         voiceMinutes: Math.max(0, Number(data?.voiceMinutes) || 0),
+        activeVoiceMs: Math.max(0, Number(data?.activeVoiceMs) || 0),
+        inactiveVoiceMs: Math.max(0, Number(data?.inactiveVoiceMs) || 0),
         welcomes: Math.max(0, Number(data?.welcomes) || 0),
     };
 }
 
+async function saveOrbsData(client, guildId, userId, data) {
+    const saved = await client.db.set(
+        getOrbsKey(guildId, userId),
+        data
+    );
+
+    if (saved === false) {
+        throw new Error('Could not save Orbs data.');
+    }
+}
+
 export async function recordOrbsMessage(client, guildId, userId) {
-    const key = getOrbsKey(guildId, userId);
-
-    const previousTask = userQueues.get(key) || Promise.resolve();
-
-    let result;
-
-    const currentTask = previousTask.catch(() => {}).then(async () => {
+    return runForUser(guildId, userId, async () => {
         const data = await getOrbsData(client, guildId, userId);
 
         const oldMilestones = Math.floor(
@@ -47,27 +89,185 @@ export async function recordOrbsMessage(client, guildId, userId) {
 
         data.balance += awarded;
 
-        const saved = await client.db.set(key, data);
+        await saveOrbsData(client, guildId, userId, data);
 
-        if (saved === false) {
-            throw new Error('Could not save Orbs data.');
-        }
-
-        result = {
+        return {
             messages: data.messages,
             balance: data.balance,
             awarded,
         };
     });
+}
 
-    userQueues.set(key, currentTask);
+function getVoiceMode(state) {
+    if (
+        state.selfMute ||
+        state.serverMute ||
+        state.selfDeaf ||
+        state.serverDeaf
+    ) {
+        return 'inactive';
+    }
 
-    try {
-        await currentTask;
-        return result;
-    } finally {
-        if (userQueues.get(key) === currentTask) {
-            userQueues.delete(key);
+    return 'active';
+}
+
+function isEligibleVoiceState(state) {
+    return Boolean(
+        state.channel &&
+        state.channel.id !== state.guild.afkChannelId &&
+        state.member &&
+        !state.member.user.bot
+    );
+}
+
+async function addVoiceTime(client, guildId, userId, session, now) {
+    const elapsed = Math.max(0, now - session.lastUpdated);
+
+    if (elapsed === 0) return null;
+
+    const data = await getOrbsData(client, guildId, userId);
+
+    let awarded = 0;
+
+    if (session.mode === 'active') {
+        data.activeVoiceMs += elapsed;
+
+        const rewards = Math.floor(
+            data.activeVoiceMs / ACTIVE_VOICE_INTERVAL_MS
+        );
+
+        if (rewards > 0) {
+            awarded += rewards * ACTIVE_VOICE_REWARD;
+            data.activeVoiceMs %= ACTIVE_VOICE_INTERVAL_MS;
+        }
+    } else {
+        data.inactiveVoiceMs += elapsed;
+
+        const rewards = Math.floor(
+            data.inactiveVoiceMs / INACTIVE_VOICE_INTERVAL_MS
+        );
+
+        if (rewards > 0) {
+            awarded += rewards * INACTIVE_VOICE_REWARD;
+            data.inactiveVoiceMs %= INACTIVE_VOICE_INTERVAL_MS;
         }
     }
+
+    data.balance += awarded;
+
+    await saveOrbsData(client, guildId, userId, data);
+
+    return {
+        balance: data.balance,
+        awarded,
+    };
+}
+
+export async function updateOrbsVoiceState(oldState, newState, client) {
+    const member = newState.member || oldState.member;
+
+    if (!member || member.user.bot) return null;
+
+    const guildId = newState.guild.id;
+    const userId = member.id;
+    const sessionKey = getSessionKey(guildId, userId);
+
+    return runForUser(guildId, userId, async () => {
+        const now = Date.now();
+        const previousSession = voiceSessions.get(sessionKey);
+
+        let result = null;
+
+        if (previousSession) {
+            result = await addVoiceTime(
+                client,
+                guildId,
+                userId,
+                previousSession,
+                now
+            );
+        }
+
+        if (isEligibleVoiceState(newState)) {
+            voiceSessions.set(sessionKey, {
+                mode: getVoiceMode(newState),
+                lastUpdated: now,
+            });
+        } else {
+            voiceSessions.delete(sessionKey);
+        }
+
+        return result;
+    });
+}
+
+async function checkpointVoiceSessions(client) {
+    const sessions = [...voiceSessions.entries()];
+
+    for (const [sessionKey, session] of sessions) {
+        const [guildId, userId] = sessionKey.split(':');
+
+        try {
+            await runForUser(guildId, userId, async () => {
+                const currentSession = voiceSessions.get(sessionKey);
+
+                if (currentSession !== session) return;
+
+                const now = Date.now();
+
+                const result = await addVoiceTime(
+                    client,
+                    guildId,
+                    userId,
+                    currentSession,
+                    now
+                );
+
+                currentSession.lastUpdated = now;
+
+                if (result?.awarded > 0) {
+                    logger.info(
+                        `User ${userId} earned ${result.awarded} voice Orbs. Balance: ${result.balance}`
+                    );
+                }
+            });
+        } catch (error) {
+            logger.error(
+                `Failed to update voice Orbs for ${userId}:`,
+                error
+            );
+        }
+    }
+}
+
+export function startOrbsVoiceTracker(client) {
+    if (trackerIntervals.has(client)) return;
+
+    // Start tracking members already connected when the bot starts.
+    const now = Date.now();
+
+    for (const guild of client.guilds.cache.values()) {
+        for (const state of guild.voiceStates.cache.values()) {
+            if (!isEligibleVoiceState(state)) continue;
+
+            const sessionKey = getSessionKey(
+                guild.id,
+                state.id
+            );
+
+            voiceSessions.set(sessionKey, {
+                mode: getVoiceMode(state),
+                lastUpdated: now,
+            });
+        }
+    }
+
+    const interval = setInterval(() => {
+        checkpointVoiceSessions(client);
+    }, VOICE_CHECK_INTERVAL_MS);
+
+    trackerIntervals.set(client, interval);
+
+    logger.info('Orbs voice tracker started.');
 }
