@@ -9,6 +9,7 @@ import {
 import { sanitizeInput } from '../utils/validation.js';
 import { logger } from '../utils/logger.js';
 import { handleMusicVoiceState } from '../services/music/musicVoiceState.js';
+import { updateOrbsVoiceState } from '../services/orbsService.js';
 
 const channelCreationCooldown = new Map();
 const VOICE_CREATE_COOLDOWN_MS = 2000;
@@ -28,6 +29,11 @@ export default {
         const userId = newState.member.id;
         const cooldownKey = `${guildId}-${userId}`;
         cleanupCooldownEntries();
+        try {
+    await updateOrbsVoiceState(oldState, newState, client);
+} catch (error) {
+    logger.error('Error updating Orbs voice rewards:', error);
+}
 
         try {
             const config = await getJoinToCreateConfig(client, guildId);
