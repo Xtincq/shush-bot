@@ -23,10 +23,11 @@ const MAX_TRACKED_COOLDOWNS = 10000;
 export default {
     name: 'voiceStateUpdate',
     async execute(oldState, newState, client) {
-        if (newState.member.user.bot) return;
+        const member = newState.member || oldState.member;
+if (!member || member.user.bot) return;
 
         const guildId = newState.guild.id;
-        const userId = newState.member.id;
+        const userId = member.id;
         const cooldownKey = `${guildId}-${userId}`;
         cleanupCooldownEntries();
         try {
