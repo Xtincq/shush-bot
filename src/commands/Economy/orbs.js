@@ -173,9 +173,7 @@ function createPageEmbed(targetUser, requestingUser, orbsData, page) {
             {
                 name: 'ℹ️ Requirements',
                 value:
-                    'You must be connected to a voice channel and ' +
-                    'muted OR deafened. Self-muted, server-muted, ' +
-                    'self-deafened and server-deafened all count.',
+                    'You are AFK in a voice channel.'
                 inline: false,
             }
         );
