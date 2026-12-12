@@ -253,7 +253,7 @@ export default {
             time: 120000,
         });
 
-        collector.on('collect', async buttonInteraction => {
+                collector.on('collect', async buttonInteraction => {
             if (buttonInteraction.user.id !== interaction.user.id) {
                 await buttonInteraction.reply({
                     content: 'Only the person who ran /orbs can use these buttons.',
@@ -273,7 +273,9 @@ export default {
                 return;
             }
 
-            await buttonInteraction.update({
+            await buttonInteraction.deferUpdate();
+
+            await interaction.editReply({
                 embeds: [
                     createPageEmbed(
                         targetUser,
