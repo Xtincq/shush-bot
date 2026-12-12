@@ -46,8 +46,8 @@ export default {
             targetUser.id
         );
 
-        const messagesUntilReward = 500 - (orbsData.messages % 500);
-        const messageProgress = orbsData.messages % 500;
+        const messagesUntilReward = 100 - (orbsData.messages % 100);
+        const messageProgress = orbsData.messages % 100;
 
         const embed = createEmbed({
             title: `${targetUser.username}'s Orbs`,
@@ -66,7 +66,7 @@ export default {
                 },
                 {
                     name: '🎯 Next Reward',
-                    value: `${messageProgress}/500 messages\n${messagesUntilReward} messages remaining\n**30 Orbs**`,
+                    value: `${messageProgress}/100 messages\n${messagesUntilReward} messages remaining\n**10 Orbs**`,
                     inline: false,
                 }
             )
