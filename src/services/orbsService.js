@@ -90,6 +90,27 @@ export async function giveOrbs(client, guildId, userId, amount) {
     });
 }
 
+
+export async function removeOrbs(client, guildId, userId, amount) {
+    if (!Number.isSafeInteger(amount) || amount <= 0) {
+        throw new Error('Amount must be a positive whole number.');
+    }
+
+    return runForUser(guildId, userId, async () => {
+        const data = await getOrbsData(client, guildId, userId);
+
+        const removed = Math.min(data.balance, amount);
+        data.balance = Math.max(0, data.balance - amount);
+
+        await saveOrbsData(client, guildId, userId, data);
+
+        return {
+            removed,
+            balance: data.balance,
+        };
+    });
+}
+
 export async function recordOrbsMessage(client, guildId, userId) {
     return runForUser(guildId, userId, async () => {
         const data = await getOrbsData(client, guildId, userId);
