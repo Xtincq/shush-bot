@@ -25,12 +25,12 @@ function getSubcommandInfo(commandData) {
         for (const option of commandData.options) {
             if (option.type === 1) {
                 subcommands.push(option.name);
-            } else if (option.type === 2) {
-                if (option.options) {
-                    for (const subOption of option.options) {
-                        if (subOption.type === 1) {
-                            subcommands.push(`${option.name}/${subOption.name}`);
-                        }
+            } else if (option.type === 2 && option.options) {
+                for (const subOption of option.options) {
+                    if (subOption.type === 1) {
+                        subcommands.push(
+                            `${option.name}/${subOption.name}`
+                        );
                     }
                 }
             }
@@ -41,7 +41,9 @@ function getSubcommandInfo(commandData) {
 }
 
 async function getAllFiles(directory, fileList = []) {
-    const files = await fs.readdir(directory, { withFileTypes: true });
+    const files = await fs.readdir(directory, {
+        withFileTypes: true
+    });
 
     for (const file of files) {
         const filePath = path.join(directory, file.name);
@@ -63,7 +65,11 @@ async function getAllFiles(directory, fileList = []) {
 export async function loadCommands(client) {
     client.commands = new Collection();
 
-    const commandsPath = path.join(__dirname, '../../commands');
+    const commandsPath = path.join(
+        __dirname,
+        '../../commands'
+    );
+
     const commandFiles = await getAllFiles(commandsPath);
 
     logger.info(`Found ${commandFiles.length} command files`);
@@ -72,7 +78,10 @@ export async function loadCommands(client) {
         try {
             const normalizedPath = filePath.replace(/\\/g, '/');
 
-            const commandModule = await import(`file://${filePath}`);
+            const commandModule = await import(
+                pathToFileURL(filePath).href
+            );
+
             const command = commandModule.default || commandModule;
 
             if (!command.data || !command.execute) {
@@ -81,13 +90,14 @@ export async function loadCommands(client) {
 
             const primaryCommandName = command.data.name;
 
-            // Skip commands that are not enabled.
             if (!ENABLED_COMMANDS.has(primaryCommandName)) {
                 continue;
             }
 
             if (client.commands.has(primaryCommandName)) {
-                logger.warn(`Skipping duplicate command: ${primaryCommandName}`);
+                logger.warn(
+                    `Skipping duplicate command: ${primaryCommandName}`
+                );
                 continue;
             }
 
@@ -99,31 +109,51 @@ export async function loadCommands(client) {
 
             client.commands.set(primaryCommandName, command);
 
-            const subcommands = getSubcommandInfo(command.data.toJSON());
+            const subcommands = getSubcommandInfo(
+                command.data.toJSON()
+            );
 
-            logger.info(`Loaded enabled command: ${primaryCommandName}`);
+            logger.info(
+                `Loaded enabled command: ${primaryCommandName}`
+            );
 
             if (subcommands.length > 0) {
-                logger.info(`  - Subcommands: ${subcommands.join(', ')}`);
+                logger.info(
+                    `Subcommands: ${subcommands.join(', ')}`
+                );
             }
+
         } catch (error) {
-            logger.error(`Error loading command from ${filePath}:`, error);
+            logger.error(
+                `Error loading command from ${filePath}:`,
+                error
+            );
         }
     }
 
-    logger.info(`Loaded ${client.commands.size} enabled commands`);
+    logger.info(
+        `Loaded ${client.commands.size} enabled commands`
+    );
+
+    logger.info(
+        `Enabled commands: ${[...ENABLED_COMMANDS].join(', ')}`
+    );
 
     return client.commands;
 }
 
 function collectCommandPayloads(client) {
     const commands = [];
-    let totalSubcommands = 0;
     const registeredNames = new Set();
 
     for (const command of client.commands.values()) {
-        if (!command.data || typeof command.data.toJSON !== 'function') {
-            logger.warn('Command is missing data or toJSON method');
+        if (
+            !command.data ||
+            typeof command.data.toJSON !== 'function'
+        ) {
+            logger.warn(
+                'Command is missing data or toJSON method'
+            );
             continue;
         }
 
@@ -134,7 +164,9 @@ function collectCommandPayloads(client) {
         }
 
         if (registeredNames.has(commandName)) {
-            logger.debug(`Skipping duplicate command: ${commandName}`);
+            logger.debug(
+                `Skipping duplicate command: ${commandName}`
+            );
             continue;
         }
 
@@ -143,12 +175,13 @@ function collectCommandPayloads(client) {
         const commandJson = command.data.toJSON();
 
         commands.push(commandJson);
-        totalSubcommands += getSubcommandInfo(commandJson).length;
 
-        logger.debug(`Registering enabled command: ${commandName}`);
+        logger.info(
+            `Preparing slash command: ${commandName}`
+        );
     }
 
-    return { commands, totalSubcommands };
+    return commands;
 }
 
 function validateCommands(commands) {
@@ -156,11 +189,15 @@ function validateCommands(commands) {
 
     for (const cmd of commands) {
         if (cmd.name && cmd.name.length > 32) {
-            validationErrors.push(`Command ${cmd.name} has a name longer than 32 characters`);
+            validationErrors.push(
+                `Command ${cmd.name} has a name longer than 32 characters`
+            );
         }
 
         if (cmd.description && cmd.description.length > 110) {
-            validationErrors.push(`Command ${cmd.name} has a description longer than 110 characters`);
+            validationErrors.push(
+                `Command ${cmd.name} has a description longer than 110 characters`
+            );
         }
 
         if (!cmd.options) {
@@ -169,21 +206,35 @@ function validateCommands(commands) {
 
         for (const option of cmd.options) {
             if (option.name && option.name.length > 32) {
-                validationErrors.push(`Command ${cmd.name} option ${option.name} has a name longer than 32 characters`);
+                validationErrors.push(
+                    `Command ${cmd.name} option ${option.name} has a name longer than 32 characters`
+                );
             }
 
-            if (option.description && option.description.length > 110) {
-                validationErrors.push(`Command ${cmd.name} option ${option.name} has a description longer than 110 characters`);
+            if (
+                option.description &&
+                option.description.length > 110
+            ) {
+                validationErrors.push(
+                    `Command ${cmd.name} option ${option.name} has a description longer than 110 characters`
+                );
             }
 
             if (option.choices) {
                 for (const choice of option.choices) {
                     if (choice.name && choice.name.length > 110) {
-                        validationErrors.push(`Command ${cmd.name} option ${option.name} has a choice name longer than 110 characters`);
+                        validationErrors.push(
+                            `Command ${cmd.name} option ${option.name} has a choice name longer than 110 characters`
+                        );
                     }
 
-                    if (choice.value && String(choice.value).length > 100) {
-                        validationErrors.push(`Command ${cmd.name} option ${option.name} has a choice value longer than 100 characters`);
+                    if (
+                        choice.value &&
+                        String(choice.value).length > 100
+                    ) {
+                        validationErrors.push(
+                            `Command ${cmd.name} option ${option.name} has a choice value longer than 100 characters`
+                        );
                     }
                 }
             }
@@ -194,11 +245,18 @@ function validateCommands(commands) {
 
             for (const subOption of option.options) {
                 if (subOption.name && subOption.name.length > 32) {
-                    validationErrors.push(`Command ${cmd.name} subcommand ${option.name} option ${subOption.name} has a name longer than 32 characters`);
+                    validationErrors.push(
+                        `Command ${cmd.name} subcommand ${option.name} option ${subOption.name} has a name longer than 32 characters`
+                    );
                 }
 
-                if (subOption.description && subOption.description.length > 110) {
-                    validationErrors.push(`Command ${cmd.name} subcommand ${option.name} option ${subOption.name} has a description longer than 110 characters`);
+                if (
+                    subOption.description &&
+                    subOption.description.length > 110
+                ) {
+                    validationErrors.push(
+                        `Command ${cmd.name} subcommand ${option.name} option ${subOption.name} has a description longer than 110 characters`
+                    );
                 }
 
                 if (!subOption.choices) {
@@ -207,11 +265,18 @@ function validateCommands(commands) {
 
                 for (const choice of subOption.choices) {
                     if (choice.name && choice.name.length > 110) {
-                        validationErrors.push(`Command ${cmd.name} subcommand ${option.name} option ${subOption.name} has a choice name longer than 110 characters`);
+                        validationErrors.push(
+                            `Command ${cmd.name} subcommand ${option.name} option ${subOption.name} has a choice name longer than 110 characters`
+                        );
                     }
 
-                    if (choice.value && String(choice.value).length > 100) {
-                        validationErrors.push(`Command ${cmd.name} subcommand ${option.name} option ${subOption.name} has a choice value longer than 100 characters`);
+                    if (
+                        choice.value &&
+                        String(choice.value).length > 100
+                    ) {
+                        validationErrors.push(
+                            `Command ${cmd.name} subcommand ${option.name} option ${subOption.name} has a choice value longer than 100 characters`
+                        );
                     }
                 }
             }
@@ -219,79 +284,119 @@ function validateCommands(commands) {
     }
 
     if (validationErrors.length > 0) {
-        logger.error('Command validation failed. Errors:');
-        validationErrors.forEach((error) => logger.error(`  - ${error}`));
+        logger.error('Command validation failed:');
 
-        throw new Error(`Command validation failed with ${validationErrors.length} errors`);
+        validationErrors.forEach(error => {
+            logger.error(` - ${error}`);
+        });
+
+        throw new Error(
+            `Command validation failed with ${validationErrors.length} errors`
+        );
     }
 }
 
 function prepareCommandsForRegistration(commands) {
     if (commands.length >= COMMAND_COUNT_WARN_THRESHOLD) {
-        logger.warn(`Command count (${commands.length}) is near Discord's ${MAX_COMMANDS} global command limit`);
+        logger.warn(
+            `Command count (${commands.length}) is near Discord's ${MAX_COMMANDS} global command limit`
+        );
     }
 
     if (commands.length <= MAX_COMMANDS) {
         return commands;
     }
 
-    logger.warn(`Command count (${commands.length}) exceeds Discord limit (${MAX_COMMANDS}), truncating...`);
+    logger.warn(
+        `Command count exceeds Discord limit (${MAX_COMMANDS}), truncating`
+    );
 
-    const truncated = commands.slice(0, MAX_COMMANDS);
-
-    logger.info(`Truncated to ${truncated.length} commands for registration`);
-
-    return truncated;
+    return commands.slice(0, MAX_COMMANDS);
 }
 
-async function registerGlobalCommands(client, clientId, commands, totalSubcommands) {
+async function registerGlobalCommands(client, clientId, commands) {
+    console.log('ORBS DEBUG: registerGlobalCommands started');
+    console.log('ORBS DEBUG: Client ID:', clientId);
+    console.log(
+        'ORBS DEBUG: Commands:',
+        commands.map(command => command.name)
+    );
+
     if (!clientId) {
-        throw new Error('CLIENT_ID is required for slash command registration');
+        throw new Error(
+            'CLIENT_ID is required for slash command registration'
+        );
     }
 
     if (!client.rest) {
-        throw new Error('Discord REST client is not available for slash command registration');
+        throw new Error(
+            'Discord REST client is not available'
+        );
     }
-
-    logger.info(`Preparing to register ${commands.length} enabled global commands`);
 
     validateCommands(commands);
 
-    const commandsToRegister = prepareCommandsForRegistration(commands);
+    const commandsToRegister =
+        prepareCommandsForRegistration(commands);
 
-    if (botConfig.commands?.deleteCommands) {
-        logger.info('Clearing existing global commands before registration...');
-        await client.rest.put(`/applications/${clientId}/commands`, {
-            body: [],
-        });
-    }
+    logger.info(
+        `Registering ${commandsToRegister.length} enabled global commands`
+    );
 
-    logger.info(`Registering ${commandsToRegister.length} global commands...`);
+    console.log(
+        'ORBS DEBUG: Sending commands to Discord'
+    );
 
-    // This replaces the global command list with the enabled commands.
-    await client.rest.put(`/applications/${clientId}/commands`, {
-        body: commandsToRegister,
-    });
+    // PUT replaces the complete global command list.
+    // This removes old global commands that are not enabled.
+    const result = await client.rest.put(
+        `/applications/${clientId}/commands`,
+        {
+            body: commandsToRegister
+        }
+    );
 
-    logger.info(`Successfully registered ${commandsToRegister.length} global commands`);
-    logger.info(`Registered command names: ${commandsToRegister.map(cmd => cmd.name).join(', ')}`);
-    logger.info('Global commands may take up to an hour to appear in all servers on first deploy');
+    console.log(
+        'ORBS DEBUG: Discord registration request completed'
+    );
+
+    logger.info(
+        `Successfully registered ${commandsToRegister.length} global commands`
+    );
+
+    logger.info(
+        `Registered command names: ${
+            commandsToRegister.map(command => command.name).join(', ') || 'none'
+        }`
+    );
+
+    logger.info(
+        `Discord returned ${Array.isArray(result) ? result.length : 'an unknown number of'} registered commands`
+    );
+
+    logger.info(
+        'Global command registration completed'
+    );
 }
 
 export async function registerCommands(client, options = {}) {
     const { clientId = null } = options;
 
     try {
-        const { commands, totalSubcommands } = collectCommandPayloads(client);
+        const commands = collectCommandPayloads(client);
 
         await registerGlobalCommands(
             client,
             clientId,
-            commands,
-            totalSubcommands
+            commands
         );
+
     } catch (error) {
-        logger.error('Error registering commands:', error);
+        logger.error(
+            'Error registering commands:',
+            error
+        );
+
         throw error;
     }
 }
@@ -299,10 +404,13 @@ export async function registerCommands(client, options = {}) {
 export async function reloadCommand(client, commandName) {
     const command = client.commands.get(commandName);
 
-    if (!command || !ENABLED_COMMANDS.has(commandName)) {
+    if (
+        !command ||
+        !ENABLED_COMMANDS.has(commandName)
+    ) {
         return {
             success: false,
-            message: `Command "${commandName}" is not enabled or was not found`,
+            message: `Command "${commandName}" is not enabled or was not found`
         };
     }
 
@@ -310,10 +418,15 @@ export async function reloadCommand(client, commandName) {
         const commandPath = path.resolve(command.filePath);
         const moduleUrl = pathToFileURL(commandPath);
 
-        moduleUrl.searchParams.set('t', Date.now().toString());
+        moduleUrl.searchParams.set(
+            't',
+            Date.now().toString()
+        );
 
         const importedModule = await import(moduleUrl.href);
-        const newCommand = importedModule.default || importedModule;
+
+        const newCommand =
+            importedModule.default || importedModule;
 
         client.commands.set(commandName, newCommand);
 
@@ -321,14 +434,18 @@ export async function reloadCommand(client, commandName) {
 
         return {
             success: true,
-            message: `Successfully reloaded command "${commandName}"`,
+            message: `Successfully reloaded command "${commandName}"`
         };
+
     } catch (error) {
-        logger.error(`Error reloading command "${commandName}":`, error);
+        logger.error(
+            `Error reloading command "${commandName}":`,
+            error
+        );
 
         return {
             success: false,
-            message: `Error reloading command: ${error.message}`,
+            message: `Error reloading command: ${error.message}`
         };
     }
 }
