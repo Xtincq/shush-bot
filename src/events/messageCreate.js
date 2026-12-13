@@ -7,11 +7,7 @@ import {
     executePrefixCommand,
     resolvePrefixAccessKey
 } from '../utils/messageAdapter.js';
-import {
-    resolveCommandAlias,
-    resolveSubcommandAlias
-} from '../config/commands/commandAliases.js';
-import { getPrefixRestriction } from '../config/commands/prefixRestrictions.js';
+import { resolveCommandAlias } from '../config/commands/commandAliases.js';
 import { getGuildConfig } from '../services/config/guildConfig.js';
 import {
     getCommandPrefix,
@@ -37,10 +33,6 @@ export default {
                 return;
             }
 
-            logger.debug(
-                `Message received from ${message.author.tag}: ${message.content}`
-            );
-
             // Record message activity for the Orbs system.
             try {
                 const orbResult = await recordOrbsMessage(
@@ -58,7 +50,7 @@ export default {
                 logger.error('Error recording Orbs message:', error);
             }
 
-            // Handle the enabled prefix commands.
+            // Handle enabled prefix commands.
             await handlePrefixCommand(message, client);
 
         } catch (error) {
@@ -78,30 +70,8 @@ async function handlePrefixCommand(message, client) {
             return;
         }
 
-        let { commandName, args } = parsed;
-
-        const musicPrefixShortcut = commandName.toLowerCase();
-        const MUSIC_PREFIX_SHORTCUTS = new Set([
-            'leave',
-            'pause',
-            'resume',
-            'skip',
-            'stop',
-            'volume'
-        ]);
-
-        if (MUSIC_PREFIX_SHORTCUTS.has(musicPrefixShortcut)) {
-            commandName = 'music';
-            args = [musicPrefixShortcut, ...args];
-        }
-
-        logger.info(
-            `Prefix command detected: ${commandName}, args: ${args.join(', ')}`
-        );
-
+        const { commandName, args } = parsed;
         const resolvedCommandName = resolveCommandAlias(commandName);
-
-        logger.info(`Resolved command name: ${resolvedCommandName}`);
 
         const command = client.commands.get(resolvedCommandName);
 
@@ -137,23 +107,7 @@ async function handlePrefixCommand(message, client) {
             return;
         }
 
-        const restriction = getPrefixRestriction(
-            command,
-            args,
-            resolveSubcommandAlias
-        );
-
-        if (!supportsPrefixExecution(command) || restriction.blocked) {
-            if (restriction.blocked && restriction.reason) {
-                const embed = createEmbed({
-                    title: 'Slash Command Only',
-                    description: `${restriction.reason}\nUse \`/${resolvedCommandName}\` instead.`,
-                    color: 'info',
-                });
-
-                await message.channel.send({ embeds: [embed] }).catch(() => {});
-            }
-
+        if (!supportsPrefixExecution(command)) {
             return;
         }
 
@@ -203,17 +157,13 @@ async function handlePrefixCommand(message, client) {
             return;
         }
 
-        logger.info(
-            `Executing prefix command: ${prefix}${commandName} (resolved to ${resolvedCommandName}) by ${message.author.tag}`
-        );
-
         await executePrefixCommand(
             command,
             message,
             args,
             client,
             prefix,
-            guildConfig
+            await getGuildConfig(client, message.guild.id)
         );
 
     } catch (error) {
