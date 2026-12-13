@@ -274,6 +274,7 @@ async function registerGlobalCommands(client, clientId, commands, totalSubcomman
     });
 
     logger.info(`Successfully registered ${commandsToRegister.length} global commands`);
+    logger.info(`Registered command names: ${commandsToRegister.map(cmd => cmd.name).join(', ')}`);
     logger.info('Global commands may take up to an hour to appear in all servers on first deploy');
 }
 
