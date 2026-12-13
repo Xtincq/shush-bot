@@ -45,7 +45,7 @@ async function getCommandFiles(directory) {
 }
 
 // Load enabled commands into the client.
-export default async function loadCommands(client) {
+export async function loadCommands(client) {
     const commandsPath = join(__dirname, '../../commands');
 
     client.commands = new Collection();
@@ -427,3 +427,5 @@ export async function reloadCommand(client, commandName) {
         throw error;
     }
 }
+
+export default loadCommands;
