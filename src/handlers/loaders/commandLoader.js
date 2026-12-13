@@ -12,6 +12,7 @@ const __dirname = dirname(__filename);
 // Add future command names here when you want to enable them.
 const ENABLED_COMMANDS = new Set([
     'orbs',
+    'orbgive',
 ]);
 
 // Recursively find command files.
