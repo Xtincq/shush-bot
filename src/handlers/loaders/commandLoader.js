@@ -15,6 +15,7 @@ const ENABLED_COMMANDS = new Set([
     'orbgive',
     'orbremove',
     'testwelcome',
+    'help',
 ]);
 
 // Recursively find command files.
