@@ -17,12 +17,14 @@ export function openWelcomeRewardWindow(guildId, newcomerId, channelId) {
     }
 
     const key = getWindowKey(guildId, newcomerId);
+    const openedAt = Date.now();
 
     const welcomeWindow = {
         guildId,
         newcomerId,
         channelId,
-        expiresAt: Date.now() + WELCOME_WINDOW_MS,
+        openedAt,
+        expiresAt: openedAt + WELCOME_WINDOW_MS,
     };
 
     welcomeWindows.set(key, welcomeWindow);
@@ -57,24 +59,16 @@ export async function checkWelcomeReward(message, client) {
         return;
     }
 
-    const now = Date.now();
+    const messageTime = message.createdTimestamp;
 
-    const activeWindows = [...welcomeWindows.entries()].filter(
-        ([, window]) =>
-            window.guildId === message.guild.id &&
-            window.channelId === message.channel.id &&
-            window.expiresAt > now
+    const activeWindows = [...welcomeWindows.values()].filter(window =>
+        window.guildId === message.guild.id &&
+        window.channelId === message.channel.id &&
+        messageTime >= window.openedAt &&
+        messageTime < window.expiresAt
     );
 
-    for (const [key, window] of activeWindows) {
-        // Check again immediately before awarding.
-        if (
-            welcomeWindows.get(key) !== window ||
-            window.expiresAt <= Date.now()
-        ) {
-            continue;
-        }
-
+    for (const window of activeWindows) {
         try {
             const result = await awardWelcomeOrbs(
                 client,
