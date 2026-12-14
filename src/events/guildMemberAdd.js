@@ -66,7 +66,7 @@ export default {
                         );
                     } else {
                         const description = formatWelcomeMessage(
-                            '💌 welcome to ノ **cure** <a:0_winter_pxl2:1581844609175396502>\n\n🍒 .° ： {guild.count} ◞ guide ◞ help\n\ninvite your friends and say hi to us!',
+                            '𓂃 ࣪⋆:love_letter:₊˚ ༘   welcome   to   ノ  **cure**  <a:0_winter_pxl2:1581844609175396502>\n\n<:emoji_225:1581856273022980256>  .°  ： {guild.count}   ◞   [guide](https://discord.com/channels/1565529813417205840/1565584141175619644) ◞ [help](https://discord.com/channels/1565529813417205840/1571390089525723146)\n\n> **invite**   your   friends   and   say   hi   to  **__us!__**',
                             {
                                 user,
                                 guild
