@@ -15,6 +15,7 @@ const ENABLED_EVENTS = new Set([
     'messageCreate',
     'voiceStateUpdate',
     'interactionCreate',
+    'guildMemberAdd',
 ]);
 
 export default async function loadEvents(client) {
