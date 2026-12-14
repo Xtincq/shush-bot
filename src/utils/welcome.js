@@ -1,4 +1,3 @@
-// welcome.js
 
 import { logger } from './logger.js';
 
@@ -23,7 +22,6 @@ export function truncateForEmbedField(value, maxLength = 1024) {
 }
 
 export function formatWelcomeMessage(message, data) {
-    
     if (typeof message !== 'string') return '';
     if (!message) return '';
     if (!data || typeof data !== 'object') return message;
@@ -50,15 +48,18 @@ export function formatWelcomeMessage(message, data) {
         '{server.name}': guild?.name || 'Server',
         '{guild.name}': guild?.name || 'Server',
         '{guild.id}': guild?.id || 'unknown',
+        '{guild.count}': guild?.memberCount?.toString?.() || '0',
         '{guild.memberCount}': guild?.memberCount?.toString?.() || '0',
         '{memberCount}': guild?.memberCount?.toString?.() || '0',
         '{membercount}': guild?.memberCount?.toString?.() || '0'
     };
 
     let result = message;
+
     for (const [token, value] of Object.entries(tokens)) {
-        if (value === undefined || value === null) continue;
-        result = replaceAll(result, token, String(value));
+        if (value !== undefined && value !== null) {
+            result = replaceAll(result, token, String(value));
+        }
     }
 
     return result;
