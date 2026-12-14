@@ -64,7 +64,7 @@ export default {
                             `Bot is missing permissions in welcome channel ${WELCOME_CHANNEL_ID}.`
                         );
                     } else {
-                        const description = `TEST: 💌 🍒 <a:0_winter_pxl2:1581844609175396502>`;
+                        const description = 'TEST: \u{1F48C} \u{1F352} <a:0_winter_pxl2:1581844609175396502>';
                         
 
                         const embed = new EmbedBuilder()
