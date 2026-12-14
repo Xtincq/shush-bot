@@ -23,7 +23,11 @@ export default {
         try {
             const { guild, user } = member;
 
-            const config = await getGuildConfig(member.client, guild.id);
+            const config = await getGuildConfig(
+                member.client,
+                guild.id
+            );
+
             const welcomeConfig = await getWelcomeConfig(
                 member.client,
                 guild.id
@@ -35,7 +39,7 @@ export default {
             );
 
             try {
-                // Fetch the channel directly instead of relying on cache.
+                // Fetch the channel directly.
                 const channel = await guild.channels.fetch(
                     WELCOME_CHANNEL_ID
                 );
@@ -62,8 +66,9 @@ export default {
                         );
                     } else {
                         const description = formatWelcomeMessage(
-                            `* *         𓂃 ࣪⋆[💌](https://discord.com/assets/a8dd5c5c9f5ecbd9.svg)₊˚ ༘   welcome   to   ノ  **cure**  :0_winter*pxl2:*
-* *         \`🍒\`  .°  ： {guild.count}   ◞   [guide](https://discord.com/channels/1565529813417205840/1565584141175619644)   ◞   [help](https://discord.com/channels/1565529813417205840/1571390089525723146) ⠀⠀ **invite**   your   friends   and   say   hi   to  **us!**`,
+                            `﹏⋆ 💌 ₊˚ ༘   welcome   to   ノ  **cure**  <:0_winterpxl2:1572847896208871504>
+🍒  .°  ： {guild.count}   ◞   [guide](https://discord.com/channels/1565529813417205840/1565584141175619644)   ◞   [help](https://discord.com/channels/1565529813417205840/1571390089525723146)
+*invite your friends and say hi to **us!** *`,
                             { user, guild, member }
                         );
 
@@ -101,7 +106,10 @@ export default {
                     }
                 }
             } catch (error) {
-                logger.error('Welcome message failed:', error);
+                logger.error(
+                    'Welcome message failed:',
+                    error
+                );
             }
 
             // Automatic role assignment.
@@ -203,6 +211,7 @@ export default {
             // Restore birthday data.
             try {
                 const backupKey = `guild:${guild.id}:birthdays:left`;
+
                 const backup =
                     (await member.client.db.get(backupKey)) || {};
 
