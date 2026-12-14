@@ -64,7 +64,13 @@ export default {
                             `Bot is missing permissions in welcome channel ${WELCOME_CHANNEL_ID}.`
                         );
                     } else {
-                        const description = '💌 welcome to ノ **cure** <a:0_winter_pxl2:1581844609175396502>\n\n🍒 .° ： {guild.count} ◞ guide ◞ help\n\ninvite your friends and say hi to us!';
+                        const description = formatWelcomeMessage(
+    '💌 welcome to ノ **cure** <a:0_winter_pxl2:1581844609175396502>\n\n🍒 .° ： {guild.count} ◞ guide ◞ help\n\ninvite your friends and say hi to us!',
+    {
+        user,
+        guild
+    }
+);
                         
 
                         const embed = new EmbedBuilder()
