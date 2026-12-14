@@ -64,14 +64,10 @@ export default {
                             `Bot is missing permissions in welcome channel ${WELCOME_CHANNEL_ID}.`
                         );
                     } else {
-                        const description = formatWelcomeMessage(
-                            `𓂃 ࣪⋆ 💌₊˚ ༘   welcome   to   ノ  **cure**  <:0_winter_pxl2:1572847896208871504>
+                        const description = `TEST: 💌 🍒
 
-🍒  .°  ： {guild.count}   ◞   [guide](https://discord.com/channels/1565529813417205840/1565584141175619644)   ◞   [help](https://discord.com/channels/1565529813417205840/1571390089525723146)
-
-⠀⠀ **invite**   your   friends   and   say   hi   to  **us!**`,
-                            { user, guild, member }
-                        );
+Custom emoji: <:0_winter_pxl2:1572847896208871504>`;
+                        
 
                         const embed = new EmbedBuilder()
                             .setColor('#ffffff')
