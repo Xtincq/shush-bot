@@ -16,7 +16,7 @@ async function handleHelp(interaction, client) {
         interaction.isChatInputCommand();
 
     const commands = [...client.commands.values()]
-        .filter(command => command.data)
+        .filter(command => command.data && command.data.name !== 'help')
         .map(command => {
             const data = command.data.toJSON();
 
