@@ -56,12 +56,12 @@ async function handleTestWelcome(interaction) {
         }
 
         const description = formatWelcomeMessage(
-            '💌 welcome to ノ **cure** <a:0_winter_pxl2:1581844609175396502>\n\n🍒 .° ： {guild.count} ◞ guide ◞ help\n\ninvite your friends and say hi to us!',
-            {
-                user: interaction.user,
-                guild: interaction.guild
-            }
-        );
+    '💌 welcome to ノ **cure** <a:0_winter_pxl2:1581844609175396502>\n\n🍒 .° ： {guild.count} ◞ [guide](https://discord.com/channels/1565529813417205840/1565584141175619644) ◞ [help](https://discord.com/channels/1565529813417205840/1571390089525723146)\n\n> **invite** your friends and say hi to **__us!__**',
+    {
+        user: interaction.user,
+        guild: interaction.guild
+    }
+);
 
         const embed = new EmbedBuilder()
             .setColor('#ffffff')
