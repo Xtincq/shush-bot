@@ -64,7 +64,7 @@ export default {
                             `Bot is missing permissions in welcome channel ${WELCOME_CHANNEL_ID}.`
                         );
                     } else {
-                        const description = 'TEST: \u{1F48C} \u{1F352} <a:0_winter_pxl2:1581844609175396502>';
+                        const description = 'TEST: hello';
                         
 
                         const embed = new EmbedBuilder()
@@ -72,7 +72,7 @@ export default {
                             .setDescription(description);
 
                         const welcomeMessage = await channel.send({
-                            content: user.toString(),
+                            content: `${user} 💌 🍒`,
                             embeds: [embed],
                             allowedMentions: {
                                 users: [user.id]
