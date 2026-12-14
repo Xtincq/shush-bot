@@ -23,6 +23,7 @@ import {
 import { createEmbed } from '../utils/embeds.js';
 import { isCommandEnabled } from '../services/commandAccessService.js';
 import { recordOrbsMessage } from '../services/orbsService.js';
+import { checkWelcomeReward } from '../services/welcomeRewardService.js';
 
 export default {
     name: Events.MessageCreate,
@@ -48,6 +49,13 @@ export default {
                 }
             } catch (error) {
                 logger.error('Error recording Orbs message:', error);
+            }
+
+            // Check for silent welcome rewards.
+            try {
+                await checkWelcomeReward(message, client);
+            } catch (error) {
+                logger.error('Error checking welcome reward:', error);
             }
 
             // Handle enabled prefix commands.
