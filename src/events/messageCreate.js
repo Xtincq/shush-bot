@@ -67,6 +67,7 @@ export default {
     }
 };
 
+
 async function handlePrefixCommand(message, client) {
     try {
         const guildConfig = await getGuildConfig(client, message.guild.id);
@@ -87,6 +88,8 @@ async function handlePrefixCommand(message, client) {
             return;
         }
 
+        const isHelpCommand = resolvedCommandName === 'help';
+
         if (isMaintenanceMode() && !isBotOwner(message.author.id)) {
             await message.channel.send({
                 embeds: [
@@ -101,7 +104,11 @@ async function handlePrefixCommand(message, client) {
             return;
         }
 
-        if (!isCommandCategoryEnabled(command.category)) {
+        // Help is always available, regardless of category settings.
+        if (
+            !isHelpCommand &&
+            !isCommandCategoryEnabled(command.category)
+        ) {
             await message.channel.send({
                 embeds: [
                     createEmbed({
@@ -119,7 +126,9 @@ async function handlePrefixCommand(message, client) {
             return;
         }
 
+        // Help is also exempt from individual command restrictions.
         if (
+            !isHelpCommand &&
             !(await isCommandEnabled(
                 client,
                 message.guild.id,
