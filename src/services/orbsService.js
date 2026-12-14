@@ -10,6 +10,8 @@ const ACTIVE_VOICE_REWARD = 50;
 const INACTIVE_VOICE_INTERVAL_MS = 4 * 60 * 60 * 1000;
 const INACTIVE_VOICE_REWARD = 75;
 
+const WELCOME_REWARD = 12;
+
 const VOICE_CHECK_INTERVAL_MS = 60 * 1000;
 
 const userQueues = new Map();
@@ -56,6 +58,9 @@ export async function getOrbsData(client, guildId, userId) {
         activeVoiceMs: Math.max(0, Number(data?.activeVoiceMs) || 0),
         inactiveVoiceMs: Math.max(0, Number(data?.inactiveVoiceMs) || 0),
         welcomes: Math.max(0, Number(data?.welcomes) || 0),
+        welcomeRewardClaims: Array.isArray(data?.welcomeRewardClaims)
+            ? data.welcomeRewardClaims.filter(id => typeof id === 'string')
+            : [],
     };
 }
 
@@ -69,7 +74,6 @@ async function saveOrbsData(client, guildId, userId, data) {
         throw new Error('Could not save Orbs data.');
     }
 }
-
 
 export async function giveOrbs(client, guildId, userId, amount) {
     if (!Number.isSafeInteger(amount) || amount <= 0) {
@@ -90,7 +94,6 @@ export async function giveOrbs(client, guildId, userId, amount) {
     });
 }
 
-
 export async function removeOrbs(client, guildId, userId, amount) {
     if (!Number.isSafeInteger(amount) || amount <= 0) {
         throw new Error('Amount must be a positive whole number.');
@@ -107,6 +110,42 @@ export async function removeOrbs(client, guildId, userId, amount) {
         return {
             removed,
             balance: data.balance,
+        };
+    });
+}
+
+/**
+ * Awards the welcome reward once per newcomer for each member.
+ */
+export async function awardWelcomeOrbs(client, guildId, userId, newcomerId) {
+    if (!guildId || !userId || !newcomerId) {
+        throw new Error('Missing information for welcome reward.');
+    }
+
+    return runForUser(guildId, userId, async () => {
+        const data = await getOrbsData(client, guildId, userId);
+
+        if (data.welcomeRewardClaims.includes(newcomerId)) {
+            return {
+                awarded: 0,
+                balance: data.balance,
+                alreadyClaimed: true,
+            };
+        }
+
+        data.balance += WELCOME_REWARD;
+        data.welcomeRewardClaims.push(newcomerId);
+
+        await saveOrbsData(client, guildId, userId, data);
+
+        logger.info(
+            `User ${userId} earned ${WELCOME_REWARD} welcome Orbs for welcoming ${newcomerId}.`
+        );
+
+        return {
+            awarded: WELCOME_REWARD,
+            balance: data.balance,
+            alreadyClaimed: false,
         };
     });
 }
@@ -285,7 +324,6 @@ async function checkpointVoiceSessions(client) {
 export function startOrbsVoiceTracker(client) {
     if (trackerIntervals.has(client)) return;
 
-    // Start tracking members already connected when the bot starts.
     const now = Date.now();
 
     for (const guild of client.guilds.cache.values()) {
