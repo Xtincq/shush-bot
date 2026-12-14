@@ -1,11 +1,16 @@
 
 import { Events, EmbedBuilder, PermissionFlagsBits } from 'discord.js';
-import { getColor, botConfig } from '../config/bot.js';
 import { getGuildConfig } from '../services/config/guildConfig.js';
-import { getWelcomeConfig, setBirthday as dbSetBirthday } from '../utils/database.js';
+import {
+    getWelcomeConfig,
+    setBirthday as dbSetBirthday
+} from '../utils/database.js';
 import { formatWelcomeMessage } from '../utils/welcome.js';
 import { logEvent, EVENT_TYPES } from '../services/loggingService.js';
-import { getServerCounters, updateCounter } from '../services/serverstatsService.js';
+import {
+    getServerCounters,
+    updateCounter
+} from '../services/serverstatsService.js';
 import { logger } from '../utils/logger.js';
 
 const WELCOME_CHANNEL_ID = '1580451047086751877';
@@ -19,75 +24,98 @@ export default {
             const { guild, user } = member;
 
             const config = await getGuildConfig(member.client, guild.id);
-            const welcomeConfig = await getWelcomeConfig(member.client, guild.id);
+            const welcomeConfig = await getWelcomeConfig(
+                member.client,
+                guild.id
+            );
 
             // Send welcome message to #general.
-            const channel = guild.channels.cache.get(WELCOME_CHANNEL_ID);
-            const me = guild.members.me;
+            logger.info(
+                `guildMemberAdd triggered for ${user.tag} (${user.id})`
+            );
 
-            const permissions =
-                channel?.isTextBased?.() && me
-                    ? channel.permissionsFor(me)
-                    : null;
+            try {
+                // Fetch the channel directly instead of relying on cache.
+                const channel = await guild.channels.fetch(
+                    WELCOME_CHANNEL_ID
+                );
 
-            if (
-                permissions?.has([
-                    PermissionFlagsBits.ViewChannel,
-                    PermissionFlagsBits.SendMessages,
-                    PermissionFlagsBits.EmbedLinks
-                ])
-            ) {
-                const formatData = { user, guild, member };
+                const me = guild.members.me ??
+                    await guild.members.fetchMe();
 
-                const description = formatWelcomeMessage(
-                    `* *         𓂃 ࣪⋆[💌](https://discord.com/assets/a8dd5c5c9f5ecbd9.svg)₊˚ ༘   welcome   to   ノ  **cure**  :0_winter*pxl2:*
+                if (!channel || !channel.isTextBased()) {
+                    logger.warn(
+                        `Welcome channel ${WELCOME_CHANNEL_ID} was not found or is not text-based.`
+                    );
+                } else {
+                    const permissions = channel.permissionsFor(me);
+
+                    if (
+                        !permissions?.has([
+                            PermissionFlagsBits.ViewChannel,
+                            PermissionFlagsBits.SendMessages,
+                            PermissionFlagsBits.EmbedLinks
+                        ])
+                    ) {
+                        logger.warn(
+                            `Bot is missing permissions in welcome channel ${WELCOME_CHANNEL_ID}.`
+                        );
+                    } else {
+                        const description = formatWelcomeMessage(
+                            `* *         𓂃 ࣪⋆[💌](https://discord.com/assets/a8dd5c5c9f5ecbd9.svg)₊˚ ༘   welcome   to   ノ  **cure**  :0_winter*pxl2:*
 * *         \`🍒\`  .°  ： {guild.count}   ◞   [guide](https://discord.com/channels/1565529813417205840/1565584141175619644)   ◞   [help](https://discord.com/channels/1565529813417205840/1571390089525723146) ⠀⠀ **invite**   your   friends   and   say   hi   to  **us!**`,
-                    formatData
-                );
+                            { user, guild, member }
+                        );
 
-                const embed = new EmbedBuilder()
-                    .setColor('#ffffff')
-                    .setDescription(description);
+                        const embed = new EmbedBuilder()
+                            .setColor('#ffffff')
+                            .setDescription(description);
 
-                try {
-                    const welcomeMessage = await channel.send({
-                        content: user.toString(),
-                        embeds: [embed],
-                        allowedMentions: {
-                            users: [user.id]
-                        }
-                    });
+                        const welcomeMessage = await channel.send({
+                            content: user.toString(),
+                            embeds: [embed],
+                            allowedMentions: {
+                                users: [user.id]
+                            }
+                        });
 
-                    // Delete the welcome message after 10 seconds.
-                    const timeout = setTimeout(async () => {
-                        try {
-                            await welcomeMessage.delete();
-                        } catch (error) {
-                            logger.debug('Could not delete welcome message:', error);
-                        }
-                    }, 10_000);
+                        logger.info(
+                            `Welcome message sent for ${user.tag}.`
+                        );
 
-                    if (typeof timeout.unref === 'function') {
-                        timeout.unref();
+                        // Delete the welcome message after 10 seconds.
+                        setTimeout(async () => {
+                            try {
+                                await welcomeMessage.delete();
+
+                                logger.info(
+                                    `Welcome message deleted for ${user.tag}.`
+                                );
+                            } catch (error) {
+                                logger.warn(
+                                    'Could not delete welcome message:',
+                                    error
+                                );
+                            }
+                        }, 10_000);
                     }
-
-                } catch (error) {
-                    logger.error('Failed to send welcome message:', error);
                 }
-            } else {
-                logger.warn(
-                    `Cannot send welcome message in channel ${WELCOME_CHANNEL_ID}: missing permissions or channel unavailable.`
-                );
+            } catch (error) {
+                logger.error('Welcome message failed:', error);
             }
 
             // Automatic role assignment.
-            if (welcomeConfig?.roleIds && welcomeConfig.roleIds.length > 0) {
+            if (
+                welcomeConfig?.roleIds &&
+                welcomeConfig.roleIds.length > 0
+            ) {
                 const delay = welcomeConfig.autoRoleDelay || 0;
                 const singleRoleId = welcomeConfig.roleIds[0];
 
                 if (delay > 0) {
                     const timeout = setTimeout(async () => {
                         const role = guild.roles.cache.get(singleRoleId);
+
                         if (role) {
                             await assignRoleSafely(member, role);
                         }
@@ -98,6 +126,7 @@ export default {
                     }
                 } else {
                     const role = guild.roles.cache.get(singleRoleId);
+
                     if (role) {
                         await assignRoleSafely(member, role);
                     }
@@ -137,12 +166,18 @@ export default {
                     }
                 });
             } catch (error) {
-                logger.debug('Error logging member join:', error);
+                logger.debug(
+                    'Error logging member join:',
+                    error
+                );
             }
 
             // Update server counters.
             try {
-                const counters = await getServerCounters(member.client, guild.id);
+                const counters = await getServerCounters(
+                    member.client,
+                    guild.id
+                );
 
                 for (const counter of counters) {
                     if (
@@ -151,17 +186,25 @@ export default {
                         counter.channelId &&
                         counter.enabled !== false
                     ) {
-                        await updateCounter(member.client, guild, counter);
+                        await updateCounter(
+                            member.client,
+                            guild,
+                            counter
+                        );
                     }
                 }
             } catch (error) {
-                logger.debug('Error updating counters on member join:', error);
+                logger.debug(
+                    'Error updating counters on member join:',
+                    error
+                );
             }
 
             // Restore birthday data.
             try {
                 const backupKey = `guild:${guild.id}:birthdays:left`;
-                const backup = (await member.client.db.get(backupKey)) || {};
+                const backup =
+                    (await member.client.db.get(backupKey)) || {};
 
                 if (backup[user.id]) {
                     const { month, day } = backup[user.id];
@@ -175,24 +218,41 @@ export default {
                     );
 
                     delete backup[user.id];
-                    await member.client.db.set(backupKey, backup);
+
+                    await member.client.db.set(
+                        backupKey,
+                        backup
+                    );
 
                     logger.debug(
                         `Birthday restored for user ${user.id} in guild ${guild.id}`
                     );
                 }
             } catch (error) {
-                logger.debug('Error restoring birthday on member join:', error);
+                logger.debug(
+                    'Error restoring birthday on member join:',
+                    error
+                );
             }
 
         } catch (error) {
-            logger.error('Error in guildMemberAdd event:', error);
+            logger.error(
+                'Error in guildMemberAdd event:',
+                error
+            );
         }
     }
 };
 
-async function handleVerification(member, guild, verificationConfig, client) {
-    const { autoVerifyOnJoin } = await import('../services/verificationService.js');
+async function handleVerification(
+    member,
+    guild,
+    verificationConfig,
+    client
+) {
+    const { autoVerifyOnJoin } = await import(
+        '../services/verificationService.js'
+    );
 
     try {
         const result = await autoVerifyOnJoin(
