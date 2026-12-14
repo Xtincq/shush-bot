@@ -11,6 +11,7 @@ import {
     getServerCounters,
     updateCounter
 } from '../services/serverstatsService.js';
+import { openWelcomeRewardWindow } from '../services/welcomeRewardService.js';
 import { logger } from '../utils/logger.js';
 
 const WELCOME_CHANNEL_ID = '1580451047086751877';
@@ -65,13 +66,12 @@ export default {
                         );
                     } else {
                         const description = formatWelcomeMessage(
-    '💌 welcome to ノ **cure** <a:0_winter_pxl2:1581844609175396502>\n\n🍒 .° ： {guild.count} ◞ guide ◞ help\n\ninvite your friends and say hi to us!',
-    {
-        user,
-        guild
-    }
-);
-                        
+                            '💌 welcome to ノ **cure** <a:0_winter_pxl2:1581844609175396502>\n\n🍒 .° ： {guild.count} ◞ guide ◞ help\n\ninvite your friends and say hi to us!',
+                            {
+                                user,
+                                guild
+                            }
+                        );
 
                         const embed = new EmbedBuilder()
                             .setColor('#ffffff')
@@ -84,6 +84,13 @@ export default {
                                 users: [user.id]
                             }
                         });
+
+                        // Open the 10-second Orbs reward window.
+                        openWelcomeRewardWindow(
+                            guild.id,
+                            user.id,
+                            channel.id
+                        );
 
                         logger.info(
                             `Welcome message sent for ${user.tag}.`
