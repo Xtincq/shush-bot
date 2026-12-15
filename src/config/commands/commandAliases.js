@@ -1,3 +1,4 @@
+
 /**
  * Command Aliases Configuration
  * Maps shortened command names to their full command names
@@ -46,6 +47,10 @@ export const commandAliases = {
     'inventory': 'inventory',
     'inv': 'inventory',
     'items': 'inventory',
+
+    'cgive': 'cgive',
+    'cremove': 'cremove',
+    'cherries': 'cherries',
 
     'user': 'userinfo',
     'avatar': 'avatar',
