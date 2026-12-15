@@ -36,6 +36,7 @@ function isValidHttpUrl(value) {
     }
 }
 
+
 function buildWelcomeEmbed(cfg, guild, user) {
     const embedConfig = cfg.welcomeEmbed || {};
 
@@ -48,30 +49,34 @@ function buildWelcomeEmbed(cfg, guild, user) {
         .setColor(embedConfig.color || '#ffffff')
         .setDescription(description);
 
-    if (embedConfig.title) {
+    if (embedConfig.title?.trim()) {
         embed.setTitle(
             formatWelcomeMessage(embedConfig.title, { user, guild }),
         );
     }
 
-    if (embedConfig.footer) {
-        const footer = {
-            text: formatWelcomeMessage(
-                embedConfig.footer,
-                { user, guild },
-            ),
-        };
+    // Footer text and icon
+    const footerText = embedConfig.footer?.trim();
+    const footerIcon = embedConfig.footerIcon?.trim();
 
-        if (
-            embedConfig.footerIcon &&
-            isValidHttpUrl(embedConfig.footerIcon)
-        ) {
-            footer.iconURL = embedConfig.footerIcon;
+    if (footerText || (footerIcon && isValidHttpUrl(footerIcon))) {
+        const footer = {};
+
+        if (footerText) {
+            footer.text = formatWelcomeMessage(
+                footerText,
+                { user, guild },
+            );
+        }
+
+        if (footerIcon && isValidHttpUrl(footerIcon)) {
+            footer.iconURL = footerIcon;
         }
 
         embed.setFooter(footer);
     }
 
+    // Thumbnail
     if (embedConfig.thumbnail !== false) {
         if (
             embedConfig.thumbnailUrl &&
@@ -85,12 +90,14 @@ function buildWelcomeEmbed(cfg, guild, user) {
         }
     }
 
+    // Large welcome image
     if (cfg.welcomeImage && isValidHttpUrl(cfg.welcomeImage)) {
         embed.setImage(cfg.welcomeImage);
     }
 
     return embed;
 }
+
 
 function buildDashboard(cfg, guild) {
     const channel = cfg.channelId
