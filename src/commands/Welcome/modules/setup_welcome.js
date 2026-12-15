@@ -1,0 +1,565 @@
+
+import {
+    ActionRowBuilder,
+    ButtonBuilder,
+    ButtonStyle,
+    ChannelSelectMenuBuilder,
+    ChannelType,
+    ComponentType,
+    EmbedBuilder,
+    MessageFlags,
+    ModalBuilder,
+    TextInputBuilder,
+    TextInputStyle,
+    StringSelectMenuBuilder,
+} from 'discord.js';
+
+import {
+    getWelcomeConfig,
+    saveWelcomeConfig,
+} from '../../../utils/database.js';
+
+import { formatWelcomeMessage } from '../../../utils/welcome.js';
+import { logger } from '../../../utils/logger.js';
+
+const TIMEOUT = 600_000;
+
+const WELCOME_DEFAULT =
+    '𓂃 ࣪⋆:love_letter:₊˚ ༘   welcome   to   ノ  **cure**  <a:0_winter_pxl2:1581844609175396502>\n\n<:emoji_225:1581856273022980256>  .°  ： {guild.count}   ◞   [guide](https://discord.com/channels/1565529813417205840/1565584141175619644) ◞ [help](https://discord.com/channels/1565529813417205840/1571390089525723146)\n\n> **invite**   your   friends   and   say   hi   to  **__us!__**';
+
+function buildWelcomeEmbed(cfg, guild, user) {
+    const embedConfig = cfg.welcomeEmbed || {};
+
+    const description = formatWelcomeMessage(
+        cfg.welcomeMessage || WELCOME_DEFAULT,
+        { user, guild },
+    );
+
+    const embed = new EmbedBuilder()
+        .setColor(embedConfig.color || '#ffffff')
+        .setDescription(description);
+
+    if (embedConfig.title) {
+        embed.setTitle(
+            formatWelcomeMessage(embedConfig.title, { user, guild }),
+        );
+    }
+
+    if (embedConfig.footer) {
+        embed.setFooter({
+            text: formatWelcomeMessage(
+                embedConfig.footer,
+                { user, guild },
+            ),
+        });
+    }
+
+    if (embedConfig.thumbnail !== false) {
+        embed.setThumbnail(
+            user.displayAvatarURL({ extension: 'png', size: 256 }),
+        );
+    }
+
+    if (cfg.welcomeImage) {
+        embed.setImage(cfg.welcomeImage);
+    }
+
+    return embed;
+}
+
+function buildDashboard(cfg, guild) {
+    const channel = cfg.channelId
+        ? `<#${cfg.channelId}>`
+        : '`Not selected`';
+
+    const embedConfig = cfg.welcomeEmbed || {};
+
+    return new EmbedBuilder()
+        .setTitle('Welcome Setup')
+        .setColor('#ffffff')
+        .setDescription(
+            `Customize the welcome message for **${guild.name}**.\n\n` +
+            `**Channel:** ${channel}\n` +
+            `**Ping member:** ${cfg.welcomePing ? 'Enabled' : 'Disabled'}\n` +
+            `**Thumbnail:** ${embedConfig.thumbnail !== false ? 'Enabled' : 'Disabled'}\n` +
+            `**Embed color:** ${embedConfig.color || '#ffffff'}\n` +
+            `**Image:** ${cfg.welcomeImage ? 'Configured' : 'None'}\n` +
+            `**Delete delay:** 10 seconds`,
+        )
+        .setFooter({
+            text: 'Changes are saved when you press Save.',
+        });
+}
+
+function buildComponents(guildId, cfg) {
+    const menu = new StringSelectMenuBuilder()
+        .setCustomId(`setupwelcome_menu_${guildId}`)
+        .setPlaceholder('Choose something to customize')
+        .addOptions(
+            {
+                label: 'Welcome Channel',
+                value: 'channel',
+                description: 'Choose where welcome messages are sent',
+                emoji: '📢',
+            },
+            {
+                label: 'Welcome Message',
+                value: 'message',
+                description: 'Edit the welcome message',
+                emoji: '💬',
+            },
+            {
+                label: 'Embed Title',
+                value: 'title',
+                description: 'Change the embed title',
+                emoji: '📝',
+            },
+            {
+                label: 'Embed Color',
+                value: 'color',
+                description: 'Change the embed color',
+                emoji: '🎨',
+            },
+            {
+                label: 'Footer',
+                value: 'footer',
+                description: 'Edit the embed footer',
+                emoji: '🔻',
+            },
+            {
+                label: 'Thumbnail',
+                value: 'thumbnail',
+                description: 'Toggle the member avatar thumbnail',
+                emoji: '🖼️',
+            },
+            {
+                label: 'Welcome Image',
+                value: 'image',
+                description: 'Set or remove the large welcome image',
+                emoji: '🌄',
+            },
+        );
+
+    const buttons = new ActionRowBuilder().addComponents(
+        new ButtonBuilder()
+            .setCustomId(`setupwelcome_ping_${guildId}`)
+            .setLabel(`Ping: ${cfg.welcomePing ? 'ON' : 'OFF'}`)
+            .setStyle(
+                cfg.welcomePing
+                    ? ButtonStyle.Success
+                    : ButtonStyle.Secondary,
+            ),
+        new ButtonBuilder()
+            .setCustomId(`setupwelcome_preview_${guildId}`)
+            .setLabel('Preview')
+            .setStyle(ButtonStyle.Primary)
+            .setEmoji('👀'),
+        new ButtonBuilder()
+            .setCustomId(`setupwelcome_save_${guildId}`)
+            .setLabel('Save')
+            .setStyle(ButtonStyle.Success)
+            .setEmoji('💾'),
+        new ButtonBuilder()
+            .setCustomId(`setupwelcome_reset_${guildId}`)
+            .setLabel('Reset')
+            .setStyle(ButtonStyle.Danger)
+            .setEmoji('♻️'),
+    );
+
+    return [
+        new ActionRowBuilder().addComponents(menu),
+        buttons,
+    ];
+}
+
+async function editDashboard(interaction, cfg, guild) {
+    await interaction.editReply({
+        embeds: [buildDashboard(cfg, guild)],
+        components: buildComponents(guild.id, cfg),
+    });
+}
+
+async function openTextModal(
+    interaction,
+    customId,
+    title,
+    label,
+    value,
+    maxLength = 1000,
+) {
+    const modal = new ModalBuilder()
+        .setCustomId(customId)
+        .setTitle(title)
+        .addComponents(
+            new ActionRowBuilder().addComponents(
+                new TextInputBuilder()
+                    .setCustomId('value')
+                    .setLabel(label)
+                    .setStyle(TextInputStyle.Paragraph)
+                    .setValue(value || '')
+                    .setMaxLength(maxLength)
+                    .setRequired(false),
+            ),
+        );
+
+    await interaction.showModal(modal);
+
+    return interaction.awaitModalSubmit({
+        filter: submitted =>
+            submitted.customId === customId &&
+            submitted.user.id === interaction.user.id,
+        time: 120_000,
+    }).catch(() => null);
+}
+
+export async function setupWelcomeWizard(interaction, client) {
+    const guild = interaction.guild;
+    const guildId = guild.id;
+
+    const cfg = await getWelcomeConfig(client, guildId);
+
+    cfg.welcomeEmbed = {
+        title: cfg.welcomeEmbed?.title ?? '',
+        description: cfg.welcomeEmbed?.description ?? '',
+        color: cfg.welcomeEmbed?.color ?? '#ffffff',
+        thumbnail: cfg.welcomeEmbed?.thumbnail ?? true,
+        footer: cfg.welcomeEmbed?.footer ?? '',
+        ...cfg.welcomeEmbed,
+    };
+
+    if (!cfg.welcomeMessage) {
+        cfg.welcomeMessage = WELCOME_DEFAULT;
+    }
+
+    await interaction.deferReply({
+        flags: MessageFlags.Ephemeral,
+    });
+
+    await editDashboard(interaction, cfg, guild);
+
+    const filter = component =>
+        component.user.id === interaction.user.id &&
+        component.customId.startsWith('setupwelcome_');
+
+    const collector = interaction.channel.createMessageComponentCollector({
+        filter,
+        time: TIMEOUT,
+    });
+
+    const channelCollector = interaction.channel.createMessageComponentCollector({
+        componentType: ComponentType.ChannelSelect,
+        filter: component =>
+            component.user.id === interaction.user.id &&
+            component.customId === `setupwelcome_channel_${guildId}`,
+        time: TIMEOUT,
+    });
+
+    collector.on('collect', async component => {
+        try {
+            if (
+                component.isStringSelectMenu() &&
+                component.customId === `setupwelcome_menu_${guildId}`
+            ) {
+                const selected = component.values[0];
+
+                if (selected === 'channel') {
+                    await component.deferUpdate();
+
+                    const selector = new ChannelSelectMenuBuilder()
+                        .setCustomId(`setupwelcome_channel_${guildId}`)
+                        .setPlaceholder('Select a welcome channel')
+                        .addChannelTypes(ChannelType.GuildText)
+                        .setMaxValues(1);
+
+                    await interaction.followUp({
+                        content: 'Choose the welcome channel:',
+                        components: [
+                            new ActionRowBuilder().addComponents(selector),
+                        ],
+                        flags: MessageFlags.Ephemeral,
+                    });
+
+                    return;
+                }
+
+                if (selected === 'thumbnail') {
+                    await component.deferUpdate();
+
+                    cfg.welcomeEmbed.thumbnail =
+                        cfg.welcomeEmbed.thumbnail === false;
+
+                    await editDashboard(interaction, cfg, guild);
+                    return;
+                }
+
+                const settings = {
+                    message: {
+                        title: 'Edit Welcome Message',
+                        label: 'Welcome message',
+                        value: cfg.welcomeMessage,
+                        max: 2000,
+                    },
+                    title: {
+                        title: 'Edit Embed Title',
+                        label: 'Embed title',
+                        value: cfg.welcomeEmbed.title,
+                        max: 256,
+                    },
+                    color: {
+                        title: 'Edit Embed Color',
+                        label: 'Hex color (example: #ffffff)',
+                        value: cfg.welcomeEmbed.color,
+                        max: 20,
+                    },
+                    footer: {
+                        title: 'Edit Embed Footer',
+                        label: 'Footer text',
+                        value: cfg.welcomeEmbed.footer,
+                        max: 2048,
+                    },
+                    image: {
+                        title: 'Set Welcome Image',
+                        label: 'Direct image URL (blank removes image)',
+                        value: cfg.welcomeImage || '',
+                        max: 1000,
+                    },
+                };
+
+                const setting = settings[selected];
+
+                if (!setting) {
+                    await component.deferUpdate();
+                    return;
+                }
+
+                const modalId =
+                    `setupwelcome_${selected}_modal_${guildId}`;
+
+                const submitted = await openTextModal(
+                    component,
+                    modalId,
+                    setting.title,
+                    setting.label,
+                    setting.value,
+                    setting.max,
+                );
+
+                if (!submitted) return;
+
+                const newValue = submitted.fields
+                    .getTextInputValue('value')
+                    .trim();
+
+                if (selected === 'message') {
+                    cfg.welcomeMessage = newValue || WELCOME_DEFAULT;
+                }
+
+                if (selected === 'title') {
+                    cfg.welcomeEmbed.title = newValue;
+                }
+
+                if (selected === 'color') {
+                    if (
+                        newValue &&
+                        !/^#?[0-9a-fA-F]{6}$/.test(newValue)
+                    ) {
+                        await submitted.reply({
+                            content: 'Please enter a valid hex color, such as `#ffffff`.',
+                            flags: MessageFlags.Ephemeral,
+                        });
+                        return;
+                    }
+
+                    cfg.welcomeEmbed.color = newValue
+                        ? (newValue.startsWith('#') ? newValue : `#${newValue}`)
+                        : '#ffffff';
+                }
+
+                if (selected === 'footer') {
+                    cfg.welcomeEmbed.footer = newValue;
+                }
+
+                if (selected === 'image') {
+                    if (newValue) {
+                        let url;
+
+                        try {
+                            url = new URL(newValue);
+                        } catch {
+                            await submitted.reply({
+                                content: 'Please enter a valid image URL.',
+                                flags: MessageFlags.Ephemeral,
+                            });
+                            return;
+                        }
+
+                        if (!['http:', 'https:'].includes(url.protocol)) {
+                            await submitted.reply({
+                                content: 'Image URLs must use HTTP or HTTPS.',
+                                flags: MessageFlags.Ephemeral,
+                            });
+                            return;
+                        }
+                    }
+
+                    cfg.welcomeImage = newValue || null;
+                }
+
+                await submitted.reply({
+                    content: 'Setting updated. Press **Save** to apply it.',
+                    flags: MessageFlags.Ephemeral,
+                });
+
+                await editDashboard(interaction, cfg, guild);
+                return;
+            }
+
+            if (
+                component.isButton() &&
+                component.customId === `setupwelcome_ping_${guildId}`
+            ) {
+                await component.deferUpdate();
+
+                cfg.welcomePing = !cfg.welcomePing;
+
+                await editDashboard(interaction, cfg, guild);
+                return;
+            }
+
+            if (
+                component.isButton() &&
+                component.customId === `setupwelcome_preview_${guildId}`
+            ) {
+                await component.deferUpdate();
+
+                await interaction.followUp({
+                    content: 'Preview of your welcome message:',
+                    embeds: [
+                        buildWelcomeEmbed(
+                            cfg,
+                            guild,
+                            interaction.user,
+                        ),
+                    ],
+                    flags: MessageFlags.Ephemeral,
+                });
+
+                return;
+            }
+
+            if (
+                component.isButton() &&
+                component.customId === `setupwelcome_save_${guildId}`
+            ) {
+                await component.deferUpdate();
+
+                if (!cfg.channelId) {
+                    await interaction.followUp({
+                        content: 'Please select a welcome channel before saving.',
+                        flags: MessageFlags.Ephemeral,
+                    });
+                    return;
+                }
+
+                cfg.enabled = true;
+                cfg.welcomeEmbed.description = cfg.welcomeMessage;
+                cfg.welcomeSetupComplete = true;
+
+                await saveWelcomeConfig(client, guildId, cfg);
+
+                await interaction.followUp({
+                    content:
+                        `Welcome setup saved for <#${cfg.channelId}>.\n` +
+                        'Welcome messages will still be deleted after **10 seconds**.',
+                    flags: MessageFlags.Ephemeral,
+                });
+
+                return;
+            }
+
+            if (
+                component.isButton() &&
+                component.customId === `setupwelcome_reset_${guildId}`
+            ) {
+                await component.deferUpdate();
+
+                cfg.welcomeMessage = WELCOME_DEFAULT;
+                cfg.welcomeEmbed = {
+                    title: '',
+                    description: WELCOME_DEFAULT,
+                    color: '#ffffff',
+                    thumbnail: true,
+                    footer: '',
+                };
+                cfg.welcomeImage = null;
+                cfg.welcomePing = true;
+
+                await editDashboard(interaction, cfg, guild);
+
+                await interaction.followUp({
+                    content: 'Settings reset in this editor. Press **Save** to apply the reset.',
+                    flags: MessageFlags.Ephemeral,
+                });
+            }
+        } catch (error) {
+            logger.error('Setup welcome wizard component error:', error);
+
+            if (!component.replied && !component.deferred) {
+                await component.reply({
+                    content: 'Something went wrong. Please try again.',
+                    flags: MessageFlags.Ephemeral,
+                }).catch(() => {});
+            }
+        }
+    });
+
+    channelCollector.on('collect', async component => {
+        try {
+            await component.deferUpdate();
+
+            const channel = component.channels.first();
+
+            if (!channel) return;
+
+            const me = await guild.members.fetchMe();
+            const permissions = channel.permissionsFor(me);
+
+            if (
+                !permissions?.has([
+                    'ViewChannel',
+                    'SendMessages',
+                    'EmbedLinks',
+                ])
+            ) {
+                await interaction.followUp({
+                    content: 'I need View Channel, Send Messages, and Embed Links permissions in that channel.',
+                    flags: MessageFlags.Ephemeral,
+                });
+                return;
+            }
+
+            cfg.channelId = channel.id;
+
+            await interaction.followUp({
+                content: `Welcome channel set to ${channel}. Press **Save** to apply it.`,
+                flags: MessageFlags.Ephemeral,
+            });
+
+            await editDashboard(interaction, cfg, guild);
+        } catch (error) {
+            logger.error('Welcome channel selection error:', error);
+        }
+    });
+
+    collector.on('end', async () => {
+        channelCollector.stop();
+
+        try {
+            await interaction.editReply({
+                components: [],
+            });
+        } catch {
+            // The original interaction may have expired.
+        }
+    });
+}
