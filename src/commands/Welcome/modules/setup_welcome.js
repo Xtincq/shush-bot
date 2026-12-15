@@ -27,6 +27,15 @@ const TIMEOUT = 600_000;
 const WELCOME_DEFAULT =
     '𓂃 ࣪⋆:love_letter:₊˚ ༘   welcome   to   ノ  **cure**  <a:0_winter_pxl2:1581844609175396502>\n\n<:emoji_225:1581856273022980256>  .°  ： {guild.count}   ◞   [guide](https://discord.com/channels/1565529813417205840/1565584141175619644) ◞ [help](https://discord.com/channels/1565529813417205840/1571390089525723146)\n\n> **invite**   your   friends   and   say   hi   to  **__us!__**';
 
+function isValidHttpUrl(value) {
+    try {
+        const url = new URL(value);
+        return ['http:', 'https:'].includes(url.protocol);
+    } catch {
+        return false;
+    }
+}
+
 function buildWelcomeEmbed(cfg, guild, user) {
     const embedConfig = cfg.welcomeEmbed || {};
 
@@ -46,15 +55,23 @@ function buildWelcomeEmbed(cfg, guild, user) {
     }
 
     if (embedConfig.footer) {
-        embed.setFooter({
+        const footer = {
             text: formatWelcomeMessage(
                 embedConfig.footer,
                 { user, guild },
             ),
-        });
+        };
+
+        if (embedConfig.footerIcon) {
+            footer.iconURL = embedConfig.footerIcon;
+        }
+
+        embed.setFooter(footer);
     }
 
-    if (embedConfig.thumbnail !== false) {
+    if (embedConfig.thumbnailUrl) {
+        embed.setThumbnail(embedConfig.thumbnailUrl);
+    } else if (embedConfig.thumbnail !== false) {
         embed.setThumbnail(
             user.displayAvatarURL({ extension: 'png', size: 256 }),
         );
@@ -80,10 +97,13 @@ function buildDashboard(cfg, guild) {
         .setDescription(
             `Customize the welcome message for **${guild.name}**.\n\n` +
             `**Channel:** ${channel}\n` +
+            `**Message above embed:** ${cfg.welcomeContent ? 'Configured' : 'None'}\n` +
+            `**Embed description:** Configured\n` +
             `**Ping member:** ${cfg.welcomePing ? 'Enabled' : 'Disabled'}\n` +
-            `**Thumbnail:** ${embedConfig.thumbnail !== false ? 'Enabled' : 'Disabled'}\n` +
+            `**Thumbnail:** ${embedConfig.thumbnailUrl ? 'Custom image' : embedConfig.thumbnail !== false ? 'Member avatar' : 'Disabled'}\n` +
+            `**Footer icon:** ${embedConfig.footerIcon ? 'Configured' : 'None'}\n` +
             `**Embed color:** ${embedConfig.color || '#ffffff'}\n` +
-            `**Image:** ${cfg.welcomeImage ? 'Configured' : 'None'}\n` +
+            `**Large image:** ${cfg.welcomeImage ? 'Configured' : 'None'}\n` +
             `**Delete delay:** 10 seconds`,
         )
         .setFooter({
@@ -103,16 +123,22 @@ function buildComponents(guildId, cfg) {
                 emoji: '📢',
             },
             {
-                label: 'Welcome Message',
-                value: 'message',
-                description: 'Edit the welcome message',
+                label: 'Message Content',
+                value: 'content',
+                description: 'Text displayed above the embed',
                 emoji: '💬',
+            },
+            {
+                label: 'Embed Description',
+                value: 'message',
+                description: 'Edit the main embed text',
+                emoji: '📝',
             },
             {
                 label: 'Embed Title',
                 value: 'title',
                 description: 'Change the embed title',
-                emoji: '📝',
+                emoji: '📋',
             },
             {
                 label: 'Embed Color',
@@ -121,21 +147,33 @@ function buildComponents(guildId, cfg) {
                 emoji: '🎨',
             },
             {
-                label: 'Footer',
+                label: 'Footer Text',
                 value: 'footer',
-                description: 'Edit the embed footer',
+                description: 'Edit the footer text',
                 emoji: '🔻',
             },
             {
-                label: 'Thumbnail',
-                value: 'thumbnail',
-                description: 'Toggle the member avatar thumbnail',
+                label: 'Footer Icon',
+                value: 'footericon',
+                description: 'Set or remove the small footer image',
+                emoji: '🍒',
+            },
+            {
+                label: 'Thumbnail Image',
+                value: 'thumbnailurl',
+                description: 'Set a custom thumbnail GIF or image',
                 emoji: '🖼️',
             },
             {
-                label: 'Welcome Image',
+                label: 'Thumbnail Toggle',
+                value: 'thumbnail',
+                description: 'Toggle the member avatar thumbnail',
+                emoji: '👤',
+            },
+            {
+                label: 'Large Welcome Image',
                 value: 'image',
-                description: 'Set or remove the large welcome image',
+                description: 'Set or remove the large embed image',
                 emoji: '🌄',
             },
         );
@@ -224,14 +262,17 @@ export async function setupWelcomeWizard(interaction, client) {
         color: cfg.welcomeEmbed?.color ?? '#ffffff',
         thumbnail: cfg.welcomeEmbed?.thumbnail ?? true,
         footer: cfg.welcomeEmbed?.footer ?? '',
+        footerIcon: cfg.welcomeEmbed?.footerIcon ?? '',
+        thumbnailUrl: cfg.welcomeEmbed?.thumbnailUrl ?? '',
         ...cfg.welcomeEmbed,
     };
+
+    cfg.welcomeContent = cfg.welcomeContent ?? '';
 
     if (!cfg.welcomeMessage) {
         cfg.welcomeMessage = WELCOME_DEFAULT;
     }
 
-    // Preserve the existing default ping behavior until setup is saved.
     if (cfg.welcomeSetupComplete !== true) {
         cfg.welcomePing = true;
     }
@@ -289,9 +330,15 @@ export async function setupWelcomeWizard(interaction, client) {
                 }
 
                 const settings = {
+                    content: {
+                        title: 'Edit Message Content',
+                        label: 'Text displayed above the embed',
+                        value: cfg.welcomeContent,
+                        max: 2000,
+                    },
                     message: {
-                        title: 'Edit Welcome Message',
-                        label: 'Welcome message',
+                        title: 'Edit Embed Description',
+                        label: 'Main embed description',
                         value: cfg.welcomeMessage,
                         max: 2000,
                     },
@@ -303,18 +350,30 @@ export async function setupWelcomeWizard(interaction, client) {
                     },
                     color: {
                         title: 'Edit Embed Color',
-                        label: 'Hex color (example: #ffffff)',
+                        label: 'Hex color (example: #6d0000)',
                         value: cfg.welcomeEmbed.color,
                         max: 20,
                     },
                     footer: {
-                        title: 'Edit Embed Footer',
+                        title: 'Edit Footer Text',
                         label: 'Footer text',
                         value: cfg.welcomeEmbed.footer,
                         max: 2048,
                     },
+                    footericon: {
+                        title: 'Edit Footer Icon',
+                        label: 'Direct image URL (blank removes it)',
+                        value: cfg.welcomeEmbed.footerIcon,
+                        max: 1000,
+                    },
+                    thumbnailurl: {
+                        title: 'Edit Thumbnail Image',
+                        label: 'Direct image URL (blank removes it)',
+                        value: cfg.welcomeEmbed.thumbnailUrl,
+                        max: 1000,
+                    },
                     image: {
-                        title: 'Set Welcome Image',
+                        title: 'Set Large Welcome Image',
                         label: 'Direct image URL (blank removes image)',
                         value: cfg.welcomeImage || '',
                         max: 1000,
@@ -346,6 +405,10 @@ export async function setupWelcomeWizard(interaction, client) {
                     .getTextInputValue('value')
                     .trim();
 
+                if (selected === 'content') {
+                    cfg.welcomeContent = newValue;
+                }
+
                 if (selected === 'message') {
                     cfg.welcomeMessage = newValue || WELCOME_DEFAULT;
                 }
@@ -360,7 +423,7 @@ export async function setupWelcomeWizard(interaction, client) {
                         !/^#?[0-9a-fA-F]{6}$/.test(newValue)
                     ) {
                         await submitted.reply({
-                            content: 'Please enter a valid hex color, such as `#ffffff`.',
+                            content: 'Please enter a valid hex color, such as `#6d0000`.',
                             flags: MessageFlags.Ephemeral,
                         });
                         return;
@@ -375,30 +438,30 @@ export async function setupWelcomeWizard(interaction, client) {
                     cfg.welcomeEmbed.footer = newValue;
                 }
 
-                if (selected === 'image') {
-                    if (newValue) {
-                        let url;
-
-                        try {
-                            url = new URL(newValue);
-                        } catch {
-                            await submitted.reply({
-                                content: 'Please enter a valid image URL.',
-                                flags: MessageFlags.Ephemeral,
-                            });
-                            return;
-                        }
-
-                        if (!['http:', 'https:'].includes(url.protocol)) {
-                            await submitted.reply({
-                                content: 'Image URLs must use HTTP or HTTPS.',
-                                flags: MessageFlags.Ephemeral,
-                            });
-                            return;
-                        }
+                if (
+                    selected === 'footericon' ||
+                    selected === 'thumbnailurl' ||
+                    selected === 'image'
+                ) {
+                    if (newValue && !isValidHttpUrl(newValue)) {
+                        await submitted.reply({
+                            content: 'Please enter a valid HTTP or HTTPS image URL.',
+                            flags: MessageFlags.Ephemeral,
+                        });
+                        return;
                     }
 
-                    cfg.welcomeImage = newValue || null;
+                    if (selected === 'footericon') {
+                        cfg.welcomeEmbed.footerIcon = newValue;
+                    }
+
+                    if (selected === 'thumbnailurl') {
+                        cfg.welcomeEmbed.thumbnailUrl = newValue;
+                    }
+
+                    if (selected === 'image') {
+                        cfg.welcomeImage = newValue || null;
+                    }
                 }
 
                 await submitted.reply({
@@ -461,8 +524,15 @@ export async function setupWelcomeWizard(interaction, client) {
             ) {
                 await component.deferUpdate();
 
+                const previewContent = cfg.welcomeContent
+                    ? formatWelcomeMessage(
+                        cfg.welcomeContent,
+                        { user: interaction.user, guild },
+                    )
+                    : null;
+
                 await interaction.followUp({
-                    content: 'Preview of your welcome message:',
+                    content: previewContent || 'Preview of your welcome message:',
                     embeds: [
                         buildWelcomeEmbed(
                             cfg,
@@ -470,6 +540,9 @@ export async function setupWelcomeWizard(interaction, client) {
                             interaction.user,
                         ),
                     ],
+                    allowedMentions: {
+                        parse: cfg.welcomePing ? ['users'] : [],
+                    },
                     flags: MessageFlags.Ephemeral,
                 });
 
@@ -523,13 +596,16 @@ export async function setupWelcomeWizard(interaction, client) {
             ) {
                 await component.deferUpdate();
 
+                cfg.welcomeContent = '';
                 cfg.welcomeMessage = WELCOME_DEFAULT;
                 cfg.welcomeEmbed = {
                     title: '',
                     description: WELCOME_DEFAULT,
                     color: '#ffffff',
                     thumbnail: true,
+                    thumbnailUrl: '',
                     footer: '',
+                    footerIcon: '',
                 };
                 cfg.welcomeImage = null;
                 cfg.welcomePing = true;
