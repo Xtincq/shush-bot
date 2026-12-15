@@ -549,7 +549,7 @@ export async function setupWelcomeWizard(interaction, client) {
     footerIconPresent: Boolean(cfg.welcomeEmbed?.footerIcon),
     footerIconValid: isValidHttpUrl(cfg.welcomeEmbed?.footerIcon || ''),
 });
-
+console.log('[WELCOME EMBED CONFIG]', JSON.stringify(cfg.welcomeEmbed, null, 2));
                 const previewEmbed = buildWelcomeEmbed(
     cfg,
     guild,
