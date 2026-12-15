@@ -387,34 +387,6 @@ function normalizeWelcomeConfig(raw = {}) {
 }
 
 
-    return {
-        ...base,
-        enabled: Boolean(base.enabled),
-        channelId: base.channelId ?? null,
-        welcomeMessage: base.welcomeMessage ?? "Welcome {user} to {server}!",
-        welcomeContent: base.welcomeContent ?? '',
-        welcomeSetupComplete: base.welcomeSetupComplete === true,
-        welcomeEmbed,
-        welcomePing: Boolean(base.welcomePing),
-        welcomeImage: base.welcomeImage ?? null,
-        goodbyeEnabled: Boolean(base.goodbyeEnabled),
-        goodbyeChannelId: base.goodbyeChannelId ?? null,
-        leaveMessage: base.leaveMessage ?? "{user.tag} has left the server.",
-        leaveEmbed: base.leaveEmbed ?? {
-            title: "👋 Goodbye",
-            description: "{user.tag} has left the server.",
-            color: getColor("error"),
-            thumbnail: true,
-            footer: "Goodbye from {server}!"
-        },
-        dmMessage: base.dmMessage ?? "",
-        goodbyePing: Boolean(base.goodbyePing),
-        roleIds: Array.isArray(base.roleIds) ? base.roleIds : [],
-        autoRoleDelay: base.autoRoleDelay ?? 0,
-        joinLogs: base.joinLogs ?? { enabled: false, channelId: null },
-        leaveLogs: base.leaveLogs ?? { enabled: false, channelId: null }
-    };
-}
 
 export async function getWelcomeConfig(client, guildId) {
     if (!client.db) {
