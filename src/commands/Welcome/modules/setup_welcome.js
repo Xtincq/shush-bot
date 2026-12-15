@@ -36,8 +36,6 @@ function isValidHttpUrl(value) {
     }
 }
 
-
-
 function buildWelcomeEmbed(cfg, guild, user) {
     const embedConfig = cfg.welcomeEmbed || {};
 
@@ -90,39 +88,6 @@ function buildWelcomeEmbed(cfg, guild, user) {
 
     return embed;
 }
-
-    console.log('[FOOTER BUILDER CHECK]', {
-    footer: embed.footer,
-    data: embed.data,
-    json: embed.toJSON(),
-});
-    
-console.log(
-    '[FOOTER AFTER SET]',
-    JSON.stringify(embed.toJSON().footer, null, 2)
-);
-
-    if (embedConfig.thumbnail !== false) {
-        if (
-            embedConfig.thumbnailUrl &&
-            isValidHttpUrl(embedConfig.thumbnailUrl)
-        ) {
-            embed.setThumbnail(embedConfig.thumbnailUrl);
-        } else {
-            embed.setThumbnail(
-                user.displayAvatarURL({ extension: 'png', size: 256 }),
-            );
-        }
-    }
-
-    if (cfg.welcomeImage && isValidHttpUrl(cfg.welcomeImage)) {
-        embed.setImage(cfg.welcomeImage);
-    }
-
-    return embed;
-}
-
-
 
 function buildDashboard(cfg, guild) {
     const channel = cfg.channelId
@@ -320,7 +285,6 @@ export async function setupWelcomeWizard(interaction, client) {
     if (cfg.welcomeSetupComplete !== true) {
         cfg.welcomePing = true;
     }
-
 
     await editDashboard(interaction, cfg, guild);
 
@@ -576,29 +540,21 @@ export async function setupWelcomeWizard(interaction, client) {
                     cfg.welcomePing ? interaction.user.toString() : '',
                     customContent,
                 ].filter(Boolean).join('\n');
-                console.log('[WELCOME PREVIEW FOOTER]', {
-    footerText: cfg.welcomeEmbed?.footer,
-    footerIconPresent: Boolean(cfg.welcomeEmbed?.footerIcon),
-    footerIconValid: isValidHttpUrl(cfg.welcomeEmbed?.footerIcon || ''),
-});
-console.log(
-    '[WELCOME EMBED CONFIG]',
-    JSON.stringify(cfg.welcomeEmbed, null, 2)
-);
+
                 const previewEmbed = buildWelcomeEmbed(
-    cfg,
-    guild,
-    interaction.user,
-);
+                    cfg,
+                    guild,
+                    interaction.user,
+                );
 
-console.log(
-    '[WELCOME PREVIEW EMBED JSON]',
-    JSON.stringify(previewEmbed.toJSON(), null, 2),
-);
+                logger.info(
+                    '[WELCOME PREVIEW EMBED JSON]',
+                    JSON.stringify(previewEmbed.toJSON(), null, 2),
+                );
 
-await interaction.followUp({
-    content: previewContent || undefined,
-    embeds: [previewEmbed],
+                await interaction.followUp({
+                    content: previewContent || undefined,
+                    embeds: [previewEmbed],
                     allowedMentions: {
                         users: cfg.welcomePing
                             ? [interaction.user.id]
