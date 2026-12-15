@@ -9,11 +9,10 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 // Only commands listed here will be loaded and registered.
-// Add future command names here when you want to enable them.
 const ENABLED_COMMANDS = new Set([
-    'orbs',
-    'orbgive',
-    'orbremove',
+    'cherries',
+    'cgive',
+    'cremove',
     'testwelcome',
     'help',
     'shop',
@@ -79,12 +78,10 @@ export async function loadCommands(client) {
                 continue;
             }
 
-            // Ignore commands that are not enabled.
             if (!ENABLED_COMMANDS.has(commandName)) {
                 continue;
             }
 
-            // Prevent duplicate command names.
             if (client.commands.has(commandName)) {
                 logger.warn(
                     `Duplicate command ignored: ${commandName}`
@@ -92,7 +89,6 @@ export async function loadCommands(client) {
                 continue;
             }
 
-            // Preserve command metadata.
             command.category = relative(
                 commandsPath,
                 dirname(filePath)
@@ -242,7 +238,7 @@ function validateCommand(command) {
     return errors;
 }
 
-// Register the enabled global commands and remove old guild commands.
+// Register enabled global commands and remove old guild commands.
 export async function registerGlobalCommands(
     client,
     clientId,
@@ -269,7 +265,6 @@ export async function registerGlobalCommands(
         );
     }
 
-    // Validate all commands before registering anything.
     const validationErrors = [];
 
     for (const command of commands) {
@@ -292,7 +287,6 @@ export async function registerGlobalCommands(
         `Preparing to register ${commandsToRegister.length} enabled global commands.`
     );
 
-    // Replace the global command list with only enabled commands.
     console.log('ORBS DEBUG: Registering global commands');
 
     const result = await client.rest.put(
@@ -308,8 +302,6 @@ export async function registerGlobalCommands(
         `Successfully registered ${commandsToRegister.length} global commands.`
     );
 
-    // Remove server-specific commands from every server.
-    // This does not remove global commands such as /orbs.
     const guildIds = [...client.guilds.cache.keys()];
 
     logger.info(
