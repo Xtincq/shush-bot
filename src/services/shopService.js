@@ -62,7 +62,8 @@ export async function createShopPurchase(
     guildId,
     userId,
     itemId,
-    username = null
+    username = null,
+    idempotencyKey = null
 ) {
     requirePersistentDatabase(client);
 
@@ -76,8 +77,38 @@ export async function createShopPurchase(
         throw new Error('That shop item does not exist.');
     }
 
-    const purchaseId = randomUUID();
+    if (
+        idempotencyKey !== null &&
+        (typeof idempotencyKey !== 'string' || !/^\d{17,20}$/.test(idempotencyKey))
+    ) {
+        throw new Error('Invalid purchase confirmation ID.');
+    }
+
+    // Reuse the same order ID for a repeated Discord interaction.
+    const purchaseId = idempotencyKey || randomUUID();
     const key = getOrderKey(guildId, purchaseId);
+
+    // Check for an existing order before entering the purchase flow.
+    const existing = unwrapData(await client.db.get(key, null));
+
+    if (existing) {
+        if (
+            existing.userId !== userId ||
+            existing.itemId !== item.id
+        ) {
+            throw new Error('Purchase confirmation ID conflict.');
+        }
+
+        return {
+            success: existing.status === 'pending',
+            status: existing.status,
+            order: existing,
+            balance: null,
+            duplicate: true,
+            needsReview: existing.status === 'processing',
+        };
+    }
+
     const now = Date.now();
 
     const order = {
@@ -101,8 +132,14 @@ export async function createShopPurchase(
         userId,
         item.price,
 
-        // Save a processing order before deducting Orbs.
         async () => {
+            // Check again inside the user's queue.
+            const current = unwrapData(await client.db.get(key, null));
+
+            if (current) {
+                throw new Error('This purchase confirmation was already used.');
+            }
+
             const saved = await client.db.set(key, order);
 
             if (saved === false) {
@@ -112,7 +149,6 @@ export async function createShopPurchase(
             return order;
         },
 
-        // Mark the order pending after the Orbs deduction succeeds.
         async (createdOrder) => {
             const pendingOrder = {
                 ...createdOrder,
@@ -162,9 +198,7 @@ export async function getShopPurchases(client, guildId, filters = {}) {
         const rawOrder = await client.db.get(key, null);
         const order = unwrapData(rawOrder);
 
-        if (!order) {
-            continue;
-        }
+        if (!order) continue;
 
         if (filters.userId && order.userId !== filters.userId) {
             continue;
