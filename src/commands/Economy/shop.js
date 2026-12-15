@@ -17,7 +17,7 @@ import {
 import { logger } from '../../utils/logger.js';
 
 const SHOP_COLOR = 0x4B0000;
-const SHOP_EMOJI = '<:curecoin:1581362944124387451>';
+const SHOP_EMOJI = '<:curecoin:1582325642995957770>';
 const SHOP_LOG_CHANNEL_ID = '1582315439600701520';
 
 const activePurchases = new Set();
