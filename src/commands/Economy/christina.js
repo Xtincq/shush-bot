@@ -1,7 +1,7 @@
 
 import { SlashCommandBuilder } from 'discord.js';
 
-const EMOJI = '-# <:ohdeer:1582530412675072011>';
+const EMOJI = '<:ohdeer:1582530412675072011>';
 
 export default {
     data: new SlashCommandBuilder()
