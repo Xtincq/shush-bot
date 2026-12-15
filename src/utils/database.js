@@ -337,21 +337,55 @@ export async function markGiveawayEnded(client, giveawayId, endedData) {
     }
 }
 
+
 function normalizeWelcomeConfig(raw = {}) {
     const base = typeof raw === "object" && raw !== null ? raw : {};
 
+    const DEFAULT_WELCOME_MESSAGE =
+        '𓂃 ࣪⋆:love_letter:₊˚ ༘   welcome   to   ノ  **cure**  <a:0_winter_pxl2:1581844609175396502>\n\n<:emoji_225:1581856273022980256>  .°  ： {guild.count}   ◞   [guide](https://discord.com/channels/1565529813417205840/1565584141175619644) ◞ [help](https://discord.com/channels/1565529813417205840/1571390089525723146)\n\n> **invite**   your   friends   and   say   hi   to  **__us!__**';
+
     const welcomeEmbed = {
-        title: "🎉 Welcome!",
-        description: "Welcome {user} to {server}!",
-        color: getColor("success"),
+        title: "",
+        description: DEFAULT_WELCOME_MESSAGE,
+        color: "#ffffff",
         thumbnail: true,
         thumbnailUrl: null,
-        footer: "Welcome to {server}!",
+        footer: "",
         footerIcon: null,
         ...(base.welcomeEmbed && typeof base.welcomeEmbed === "object"
             ? base.welcomeEmbed
             : {})
     };
+
+    return {
+        ...base,
+        enabled: Boolean(base.enabled),
+        channelId: base.channelId ?? null,
+        welcomeMessage: base.welcomeMessage ?? DEFAULT_WELCOME_MESSAGE,
+        welcomeContent: base.welcomeContent ?? '',
+        welcomeSetupComplete: base.welcomeSetupComplete === true,
+        welcomeEmbed,
+        welcomePing: Boolean(base.welcomePing),
+        welcomeImage: base.welcomeImage ?? null,
+        goodbyeEnabled: Boolean(base.goodbyeEnabled),
+        goodbyeChannelId: base.goodbyeChannelId ?? null,
+        leaveMessage: base.leaveMessage ?? "{user.tag} has left the server.",
+        leaveEmbed: base.leaveEmbed ?? {
+            title: "👋 Goodbye",
+            description: "{user.tag} has left the server.",
+            color: getColor("error"),
+            thumbnail: true,
+            footer: "Goodbye from {server}!"
+        },
+        dmMessage: base.dmMessage ?? "",
+        goodbyePing: Boolean(base.goodbyePing),
+        roleIds: Array.isArray(base.roleIds) ? base.roleIds : [],
+        autoRoleDelay: base.autoRoleDelay ?? 0,
+        joinLogs: base.joinLogs ?? { enabled: false, channelId: null },
+        leaveLogs: base.leaveLogs ?? { enabled: false, channelId: null }
+    };
+}
+
 
     return {
         ...base,
