@@ -57,7 +57,7 @@ async function showShop(interaction) {
             .setColor(SHOP_COLOR)
             .setTitle('**cure shop**')
             .setDescription(
-                `**your cherries**: ${balanceData.balance.toLocaleString()} ${SHOP_EMOJI}\n\n` +
+                `**your cherries**: ${balanceData.balance} ${SHOP_EMOJI}\n\n` +
                 `__use your ${SHOP_EMOJI} to redeem prizes!__`
             )
             .addFields(
@@ -71,7 +71,7 @@ async function showShop(interaction) {
                 {
                     name: '\u200b',
                     value: items
-                        .map((item) => `__${item.price.toLocaleString()}__`)
+                        .map((item) => `__${item.price}__`)
                         .join('\n'),
                     inline: true,
                 },
@@ -93,7 +93,7 @@ async function showShop(interaction) {
             .addOptions(
                 items.map((item) => ({
                     label: item.name,
-                    description: `${item.price.toLocaleString()} cherries`,
+                    description: `${item.price} cherries`,
                     value: item.id,
                 }))
             );
@@ -151,7 +151,7 @@ async function notifyShopStaff(interaction, item, result) {
                 },
                 {
                     name: 'price',
-                    value: `${item.price.toLocaleString()} ${SHOP_EMOJI}`,
+                    value: `${item.price} ${SHOP_EMOJI}`,
                     inline: true,
                 },
                 {
@@ -254,8 +254,6 @@ async function handlePurchaseConfirmation(
             purchaseToken
         );
 
-        // The same confirmation token has already created an order.
-        // Do not deduct Orbs or notify staff a second time.
         if (result.duplicate) {
             if (result.status === 'pending') {
                 await interaction.editReply({
@@ -282,8 +280,8 @@ async function handlePurchaseConfirmation(
             await interaction.editReply({
                 content:
                     `You don't have enough cherries for **${item.name}**.\n` +
-                    `You need ${item.price.toLocaleString()} ${SHOP_EMOJI}, ` +
-                    `but you only have ${result.balance.toLocaleString()} ${SHOP_EMOJI}.`,
+                    `You need ${item.price} ${SHOP_EMOJI}, ` +
+                    `but you only have ${result.balance} ${SHOP_EMOJI}.`,
                 embeds: [],
                 components: [],
             });
@@ -394,7 +392,6 @@ export async function handleShopComponentInteraction(interaction) {
             return true;
         }
 
-        // This token stays attached to the confirmation button.
         const purchaseToken = interaction.id;
 
         const embed = new EmbedBuilder()
@@ -402,7 +399,7 @@ export async function handleShopComponentInteraction(interaction) {
             .setTitle('confirm your purchase')
             .setDescription(
                 `You selected **${item.name}**.\n\n` +
-                `**Price:** ${item.price.toLocaleString()} ${SHOP_EMOJI}\n\n` +
+                `**Price:** ${item.price} ${SHOP_EMOJI}\n\n` +
                 'Would you like to confirm this purchase?'
             )
             .setFooter({
