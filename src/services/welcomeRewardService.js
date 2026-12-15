@@ -2,7 +2,6 @@
 import { logger } from '../utils/logger.js';
 import { awardWelcomeOrbs } from './orbsService.js';
 
-const WELCOME_CHANNEL_ID = '1580451047086751877';
 const WELCOME_WINDOW_MS = 10_000;
 
 const welcomeWindows = new Map();
@@ -11,8 +10,12 @@ function getWindowKey(guildId, newcomerId) {
     return `${guildId}:${newcomerId}`;
 }
 
-export function openWelcomeRewardWindow(guildId, newcomerId, channelId) {
-    if (channelId !== WELCOME_CHANNEL_ID) {
+export function openWelcomeRewardWindow(
+    guildId,
+    newcomerId,
+    channelId
+) {
+    if (!guildId || !newcomerId || !channelId) {
         return;
     }
 
@@ -30,7 +33,7 @@ export function openWelcomeRewardWindow(guildId, newcomerId, channelId) {
     welcomeWindows.set(key, welcomeWindow);
 
     logger.info(
-        `Welcome reward window opened for newcomer ${newcomerId}.`
+        `Welcome reward window opened for newcomer ${newcomerId} in channel ${channelId}.`
     );
 
     setTimeout(() => {
@@ -48,7 +51,7 @@ export async function checkWelcomeReward(message, client) {
     if (
         !message.guild ||
         message.author.bot ||
-        message.channel.id !== WELCOME_CHANNEL_ID
+        !message.channel
     ) {
         return;
     }
