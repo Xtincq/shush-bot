@@ -62,22 +62,30 @@ function buildWelcomeEmbed(cfg, guild, user) {
             ),
         };
 
-        if (embedConfig.footerIcon) {
+        if (
+            embedConfig.footerIcon &&
+            isValidHttpUrl(embedConfig.footerIcon)
+        ) {
             footer.iconURL = embedConfig.footerIcon;
         }
 
         embed.setFooter(footer);
     }
 
-    if (embedConfig.thumbnailUrl) {
-        embed.setThumbnail(embedConfig.thumbnailUrl);
-    } else if (embedConfig.thumbnail !== false) {
-        embed.setThumbnail(
-            user.displayAvatarURL({ extension: 'png', size: 256 }),
-        );
+    if (embedConfig.thumbnail !== false) {
+        if (
+            embedConfig.thumbnailUrl &&
+            isValidHttpUrl(embedConfig.thumbnailUrl)
+        ) {
+            embed.setThumbnail(embedConfig.thumbnailUrl);
+        } else {
+            embed.setThumbnail(
+                user.displayAvatarURL({ extension: 'png', size: 256 }),
+            );
+        }
     }
 
-    if (cfg.welcomeImage) {
+    if (cfg.welcomeImage && isValidHttpUrl(cfg.welcomeImage)) {
         embed.setImage(cfg.welcomeImage);
     }
 
@@ -100,7 +108,7 @@ function buildDashboard(cfg, guild) {
             `**Message above embed:** ${cfg.welcomeContent ? 'Configured' : 'None'}\n` +
             `**Embed description:** Configured\n` +
             `**Ping member:** ${cfg.welcomePing ? 'Enabled' : 'Disabled'}\n` +
-            `**Thumbnail:** ${embedConfig.thumbnailUrl ? 'Custom image' : embedConfig.thumbnail !== false ? 'Member avatar' : 'Disabled'}\n` +
+            `**Thumbnail:** ${embedConfig.thumbnail === false ? 'Disabled' : embedConfig.thumbnailUrl ? 'Custom image' : 'Member avatar'}\n` +
             `**Footer icon:** ${embedConfig.footerIcon ? 'Configured' : 'None'}\n` +
             `**Embed color:** ${embedConfig.color || '#ffffff'}\n` +
             `**Large image:** ${cfg.welcomeImage ? 'Configured' : 'None'}\n` +
@@ -167,7 +175,7 @@ function buildComponents(guildId, cfg) {
             {
                 label: 'Thumbnail Toggle',
                 value: 'thumbnail',
-                description: 'Toggle the member avatar thumbnail',
+                description: 'Toggle the thumbnail image',
                 emoji: '👤',
             },
             {
@@ -524,15 +532,20 @@ export async function setupWelcomeWizard(interaction, client) {
             ) {
                 await component.deferUpdate();
 
-                const previewContent = cfg.welcomeContent
+                const customContent = cfg.welcomeContent
                     ? formatWelcomeMessage(
                         cfg.welcomeContent,
                         { user: interaction.user, guild },
                     )
-                    : null;
+                    : '';
+
+                const previewContent = [
+                    cfg.welcomePing ? interaction.user.toString() : '',
+                    customContent,
+                ].filter(Boolean).join('\n');
 
                 await interaction.followUp({
-                    content: previewContent || 'Preview of your welcome message:',
+                    content: previewContent || undefined,
                     embeds: [
                         buildWelcomeEmbed(
                             cfg,
@@ -541,7 +554,9 @@ export async function setupWelcomeWizard(interaction, client) {
                         ),
                     ],
                     allowedMentions: {
-                        parse: cfg.welcomePing ? ['users'] : [],
+                        users: cfg.welcomePing
+                            ? [interaction.user.id]
+                            : [],
                     },
                     flags: MessageFlags.Ephemeral,
                 });
