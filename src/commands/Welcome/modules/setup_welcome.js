@@ -37,6 +37,7 @@ function isValidHttpUrl(value) {
 }
 
 
+
 function buildWelcomeEmbed(cfg, guild, user) {
     const embedConfig = cfg.welcomeEmbed || {};
 
@@ -55,28 +56,20 @@ function buildWelcomeEmbed(cfg, guild, user) {
         );
     }
 
-    // Footer text and icon
-    const footerText = embedConfig.footer?.trim();
-    const footerIcon = embedConfig.footerIcon?.trim();
+    const footerText = embedConfig.footer?.trim() || '';
+    const footerIcon = embedConfig.footerIcon?.trim() || '';
 
     if (footerText || (footerIcon && isValidHttpUrl(footerIcon))) {
-        const footer = {};
-
-        if (footerText) {
-            footer.text = formatWelcomeMessage(
-                footerText,
-                { user, guild },
-            );
-        }
-
-        if (footerIcon && isValidHttpUrl(footerIcon)) {
-            footer.iconURL = footerIcon;
-        }
-
-        embed.setFooter(footer);
+        embed.setFooter({
+            text: footerText
+                ? formatWelcomeMessage(footerText, { user, guild })
+                : '\u200B',
+            ...(footerIcon && isValidHttpUrl(footerIcon)
+                ? { iconURL: footerIcon }
+                : {}),
+        });
     }
 
-    // Thumbnail
     if (embedConfig.thumbnail !== false) {
         if (
             embedConfig.thumbnailUrl &&
@@ -90,13 +83,13 @@ function buildWelcomeEmbed(cfg, guild, user) {
         }
     }
 
-    // Large welcome image
     if (cfg.welcomeImage && isValidHttpUrl(cfg.welcomeImage)) {
         embed.setImage(cfg.welcomeImage);
     }
 
     return embed;
 }
+
 
 
 function buildDashboard(cfg, guild) {
