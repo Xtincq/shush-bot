@@ -1,6 +1,10 @@
 import { SlashCommandBuilder } from 'discord.js';
 
-const SUYU = '-# <:hks:1577899094142353522><:hellokittyu:1577899157488795688><:hky:1577899241907683348><:hellokittyu:1577899157488795688>';
+const SUYU =
+    '<:hks:1582530406173900820>' +
+    '<:hellokittyu:1582530410771120198>' +
+    '<:hky:1582530408921432085>' +
+    '<:hellokittyu:1582530410771120198>';
 
 export default {
     data: new SlashCommandBuilder()
