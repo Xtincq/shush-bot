@@ -17,6 +17,7 @@ const ENABLED_COMMANDS = new Set([
     'shop',
     'corder',
     'setupwelcome',
+    'evvy',
 ]);
 
 // Recursively find command files.
