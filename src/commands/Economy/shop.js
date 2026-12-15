@@ -330,7 +330,7 @@ async function handlePurchaseConfirmation(
         } else {
             confirmation =
                 `Purchase successful! **${item.name}** has been ordered.\n` +
-                '-# Please create a ticket with a <u>**screenshot**</u> of your purchase.';
+                '-# Please create a ticket with a __**screenshot**__ of your purchase.';
         }
 
         if (!notificationSent) {
