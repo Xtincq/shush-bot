@@ -61,6 +61,12 @@ function buildWelcomeEmbed(cfg, guild, user) {
     iconURL: embedConfig.footerIcon.trim(),
 });
 
+    console.log('[FOOTER BUILDER CHECK]', {
+    footer: embed.footer,
+    data: embed.data,
+    json: embed.toJSON(),
+});
+    
 console.log(
     '[FOOTER AFTER SET]',
     JSON.stringify(embed.toJSON().footer, null, 2)
