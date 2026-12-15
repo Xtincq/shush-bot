@@ -57,7 +57,7 @@ async function showShop(interaction) {
             .setColor(SHOP_COLOR)
             .setTitle('**cure shop**')
             .setDescription(
-                `**your cherries**: ${balanceData.balance} ${SHOP_EMOJI}\n\n` +
+                `**your cherries**: ${balanceData.balance.toLocaleString()} ${SHOP_EMOJI}\n\n` +
                 `__use your ${SHOP_EMOJI} to redeem prizes!__`
             )
             .addFields(
@@ -181,7 +181,12 @@ async function notifyShopStaff(interaction, item, result) {
     }
 }
 
-async function handlePurchaseConfirmation(interaction, ownerId, itemId) {
+async function handlePurchaseConfirmation(
+    interaction,
+    ownerId,
+    itemId,
+    purchaseToken
+) {
     const item = getShopItem(itemId);
 
     if (!item) {
@@ -189,7 +194,6 @@ async function handlePurchaseConfirmation(interaction, ownerId, itemId) {
             content: 'That shop item could not be found.',
             ephemeral: true,
         });
-
         return;
     }
 
@@ -198,18 +202,24 @@ async function handlePurchaseConfirmation(interaction, ownerId, itemId) {
             content: 'Purchases can only be made inside a server.',
             ephemeral: true,
         });
-
         return;
     }
 
-    const purchaseKey = `${interaction.guildId}:${ownerId}:${itemId}`;
+    if (!/^\d{17,20}$/.test(purchaseToken || '')) {
+        await interaction.reply({
+            content: 'This purchase confirmation is invalid. Please reopen the shop.',
+            ephemeral: true,
+        });
+        return;
+    }
+
+    const purchaseKey = `${interaction.guildId}:${ownerId}:${purchaseToken}`;
 
     if (activePurchases.has(purchaseKey)) {
         await interaction.reply({
             content: 'Your purchase is already being processed. Please wait.',
             ephemeral: true,
         });
-
         return;
     }
 
@@ -217,7 +227,9 @@ async function handlePurchaseConfirmation(interaction, ownerId, itemId) {
 
     const disabledRow = new ActionRowBuilder().addComponents(
         new ButtonBuilder()
-            .setCustomId(`shop:confirm:${ownerId}:${itemId}`)
+            .setCustomId(
+                `shop:confirm:${ownerId}:${itemId}:${purchaseToken}`
+            )
             .setLabel('processing...')
             .setStyle(ButtonStyle.Success)
             .setDisabled(true),
@@ -238,8 +250,33 @@ async function handlePurchaseConfirmation(interaction, ownerId, itemId) {
             interaction.guildId,
             interaction.user.id,
             item.id,
-            interaction.user.username
+            interaction.user.username,
+            purchaseToken
         );
+
+        // The same confirmation token has already created an order.
+        // Do not deduct Orbs or notify staff a second time.
+        if (result.duplicate) {
+            if (result.status === 'pending') {
+                await interaction.editReply({
+                    content:
+                        `Your purchase of **${item.name}** has already been submitted.\n` +
+                        'Please wait for an admin to contact you.',
+                    embeds: [],
+                    components: [],
+                });
+            } else {
+                await interaction.editReply({
+                    content:
+                        'This purchase confirmation already has an order that needs review. ' +
+                        'Please contact an admin before trying again.',
+                    embeds: [],
+                    components: [],
+                });
+            }
+
+            return;
+        }
 
         if (!result.success && result.reason === 'insufficient_balance') {
             await interaction.editReply({
@@ -250,18 +287,15 @@ async function handlePurchaseConfirmation(interaction, ownerId, itemId) {
                 embeds: [],
                 components: [],
             });
-
             return;
         }
 
         if (!result.success && result.reason === 'needs_review') {
-            const reviewResult = {
+            await notifyShopStaff(interaction, item, {
                 ...result,
                 status: 'processing',
                 needsReview: true,
-            };
-
-            await notifyShopStaff(interaction, item, reviewResult);
+            });
 
             await interaction.editReply({
                 content:
@@ -270,7 +304,6 @@ async function handlePurchaseConfirmation(interaction, ownerId, itemId) {
                 embeds: [],
                 components: [],
             });
-
             return;
         }
 
@@ -281,7 +314,6 @@ async function handlePurchaseConfirmation(interaction, ownerId, itemId) {
                 embeds: [],
                 components: [],
             });
-
             return;
         }
 
@@ -348,7 +380,6 @@ export async function handleShopComponentInteraction(interaction) {
             content: 'This shop interaction belongs to someone else.',
             ephemeral: true,
         });
-
         return true;
     }
 
@@ -360,9 +391,11 @@ export async function handleShopComponentInteraction(interaction) {
                 content: 'That shop item could not be found.',
                 ephemeral: true,
             });
-
             return true;
         }
+
+        // This token stays attached to the confirmation button.
+        const purchaseToken = interaction.id;
 
         const embed = new EmbedBuilder()
             .setColor(SHOP_COLOR)
@@ -378,7 +411,9 @@ export async function handleShopComponentInteraction(interaction) {
 
         const row = new ActionRowBuilder().addComponents(
             new ButtonBuilder()
-                .setCustomId(`shop:confirm:${ownerId}:${item.id}`)
+                .setCustomId(
+                    `shop:confirm:${ownerId}:${item.id}:${purchaseToken}`
+                )
                 .setLabel('confirm purchase')
                 .setStyle(ButtonStyle.Success),
             new ButtonBuilder()
@@ -401,7 +436,6 @@ export async function handleShopComponentInteraction(interaction) {
             embeds: [],
             components: [],
         });
-
         return true;
     }
 
@@ -409,7 +443,8 @@ export async function handleShopComponentInteraction(interaction) {
         await handlePurchaseConfirmation(
             interaction,
             ownerId,
-            parts[3]
+            parts[3],
+            parts[4]
         );
 
         return true;
