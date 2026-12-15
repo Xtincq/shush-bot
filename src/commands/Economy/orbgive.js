@@ -59,7 +59,7 @@ async function handleGiveOrbs(interaction, client) {
 
 export default {
     data: new SlashCommandBuilder()
-        .setName('orbgive')
+        .setName('cgive')
         .setDescription('Give Orbs to a server member')
         .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
         .addUserOption(option =>
@@ -78,9 +78,9 @@ export default {
 
     execute: withErrorHandling(async (interaction, config, client) => {
         await handleGiveOrbs(interaction, client);
-    }, { command: 'orbgive' }),
+    }, { command: 'cgive' }),
 
     prefixExecute: withErrorHandling(async (interaction, config, client) => {
         await handleGiveOrbs(interaction, client);
-    }, { command: 'orbgive' })
+    }, { command: 'cgive' })
 };
