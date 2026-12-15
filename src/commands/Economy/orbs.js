@@ -39,14 +39,14 @@ function formatVoiceTime(milliseconds) {
 function createNavigationRow(page) {
     return new ActionRowBuilder().addComponents(
         new ButtonBuilder()
-            .setCustomId('orbs_previous')
+            .setCustomId('cherries_previous')
             .setLabel('Previous')
             .setEmoji('◀️')
             .setStyle(ButtonStyle.Secondary)
             .setDisabled(page === 0),
 
         new ButtonBuilder()
-            .setCustomId('orbs_next')
+            .setCustomId('cherries_next')
             .setLabel('Next')
             .setEmoji('▶️')
             .setStyle(ButtonStyle.Secondary)
@@ -60,9 +60,10 @@ function createPageEmbed(targetUser, orbsData, page) {
     });
 
     embed.setColor(0x4B0000);
+
     embed.setThumbnail(
         'https://raw.githubusercontent.com/Xtincq/shush-bot/main/assets/cherries.webp'
-);
+    );
 
     embed.setAuthor({
         name: `${targetUser.username}'s cherries`
@@ -154,7 +155,7 @@ function createPageEmbed(targetUser, orbsData, page) {
 
 export default {
     data: new SlashCommandBuilder()
-        .setName('orbs')
+        .setName('cherries')
         .setDescription('Check your Orbs balance')
         .addUserOption(option =>
             option
@@ -173,17 +174,17 @@ export default {
 
         if (!guildId) {
             throw createError(
-                'Orbs command used outside a server',
+                'Cherries command used outside a server',
                 ErrorTypes.VALIDATION,
-                'The Orbs command can only be used inside a server.'
+                'The Cherries command can only be used inside a server.'
             );
         }
 
         if (targetUser.bot) {
             throw createError(
-                'Bot user queried for Orbs',
+                'Bot user queried for Cherries',
                 ErrorTypes.VALIDATION,
-                "Bots don't have an Orbs balance."
+                "Bots don't have a Cherries balance."
             );
         }
 
@@ -212,15 +213,15 @@ export default {
         collector.on('collect', async buttonInteraction => {
             if (buttonInteraction.user.id !== interaction.user.id) {
                 await buttonInteraction.reply({
-                    content: 'Only the person who ran /orbs can use these buttons.',
+                    content: 'Only the person who ran /cherries can use these buttons.',
                     ephemeral: true
                 });
                 return;
             }
 
-            if (buttonInteraction.customId === 'orbs_previous') {
+            if (buttonInteraction.customId === 'cherries_previous') {
                 currentPage = Math.max(0, currentPage - 1);
-            } else if (buttonInteraction.customId === 'orbs_next') {
+            } else if (buttonInteraction.customId === 'cherries_next') {
                 currentPage = Math.min(
                     PAGE_NAMES.length - 1,
                     currentPage + 1
@@ -248,5 +249,5 @@ export default {
                 // The original reply may no longer be available.
             }
         });
-    }, { command: 'orbs' })
+    }, { command: 'cherries' })
 };
