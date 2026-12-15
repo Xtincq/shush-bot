@@ -1,7 +1,7 @@
 
 import { SlashCommandBuilder } from 'discord.js';
 
-const EMOJI = '-# <:pinkflower:1582536978576965766>';
+const EMOJI = '<:pinkflower:1582536978576965766>';
 
 export default {
     data: new SlashCommandBuilder()
