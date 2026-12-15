@@ -10,4 +10,8 @@ export default {
     async execute(interaction) {
         await interaction.reply('🍊');
     },
+
+    async prefixExecute(message) {
+        await message.reply('🍊');
+    },
 };
