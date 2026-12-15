@@ -544,6 +544,11 @@ export async function setupWelcomeWizard(interaction, client) {
                     cfg.welcomePing ? interaction.user.toString() : '',
                     customContent,
                 ].filter(Boolean).join('\n');
+                console.log('[WELCOME PREVIEW FOOTER]', {
+    footerText: cfg.welcomeEmbed?.footer,
+    footerIconPresent: Boolean(cfg.welcomeEmbed?.footerIcon),
+    footerIconValid: isValidHttpUrl(cfg.welcomeEmbed?.footerIcon || ''),
+});
 
                 await interaction.followUp({
                     content: previewContent || undefined,
