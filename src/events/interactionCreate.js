@@ -28,6 +28,9 @@ import { isCommandEnabled } from '../services/commandAccessService.js';
 import { resolveSlashAccessKey } from '../utils/messageAdapter.js';
 import { ResponseCoordinator } from '../utils/responseCoordinator.js';
 import { enforceDefaultCommandPermissions } from '../utils/permissionGuard.js';
+import {
+    handleShopComponentInteraction,
+} from '../commands/Economy/shop.js';
 
 function withTraceContext(context = {}, traceContext = {}) {
     return {
@@ -43,6 +46,38 @@ export default {
     name: Events.InteractionCreate,
 
     async execute(interaction, client) {
+        // Handle shop dropdowns and buttons before filtering other interactions.
+        if (
+            interaction.isStringSelectMenu() ||
+            interaction.isButton()
+        ) {
+            try {
+                const handled =
+                    await handleShopComponentInteraction(interaction);
+
+                if (handled) {
+                    return;
+                }
+            } catch (error) {
+                logger.error('Shop component interaction error:', error);
+
+                if (!interaction.replied && !interaction.deferred) {
+                    await interaction.reply({
+                        content: 'Something went wrong with the shop. Please try again.',
+                        ephemeral: true,
+                    }).catch((replyError) => {
+                        logger.error(
+                            'Could not respond to shop interaction:',
+                            replyError
+                        );
+                    });
+                }
+
+                return;
+            }
+        }
+
+        // Ignore unrelated non-command interactions.
         if (!interaction.isChatInputCommand()) {
             return;
         }
