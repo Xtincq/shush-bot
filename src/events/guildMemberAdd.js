@@ -41,6 +41,7 @@ function isValidHttpUrl(value) {
     }
 }
 
+
 function buildWelcomeEmbed(welcomeConfig, user, guild) {
     const embedConfig = welcomeConfig?.welcomeEmbed || {};
 
@@ -53,28 +54,26 @@ function buildWelcomeEmbed(welcomeConfig, user, guild) {
         .setColor(embedConfig.color || '#ffffff')
         .setDescription(description);
 
-    if (embedConfig.title) {
+    if (embedConfig.title?.trim()) {
         embed.setTitle(
             formatWelcomeMessage(embedConfig.title, { user, guild })
         );
     }
 
-    if (embedConfig.footer) {
-        const footer = {
-            text: formatWelcomeMessage(embedConfig.footer, { user, guild }),
-        };
+    const footerText = embedConfig.footer?.trim() || '';
+    const footerIcon = embedConfig.footerIcon?.trim() || '';
 
-        if (
-            embedConfig.footerIcon &&
-            isValidHttpUrl(embedConfig.footerIcon)
-        ) {
-            footer.iconURL = embedConfig.footerIcon;
-        }
-
-        embed.setFooter(footer);
+    if (footerText || (footerIcon && isValidHttpUrl(footerIcon))) {
+        embed.setFooter({
+            text: footerText
+                ? formatWelcomeMessage(footerText, { user, guild })
+                : '\u200B',
+            ...(footerIcon && isValidHttpUrl(footerIcon)
+                ? { iconURL: footerIcon }
+                : {}),
+        });
     }
 
-    // The thumbnail toggle controls both custom thumbnails and avatars.
     if (embedConfig.thumbnail !== false) {
         if (
             embedConfig.thumbnailUrl &&
