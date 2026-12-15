@@ -340,45 +340,42 @@ export async function markGiveawayEnded(client, giveawayId, endedData) {
 function normalizeWelcomeConfig(raw = {}) {
     const base = typeof raw === "object" && raw !== null ? raw : {};
 
-    const channelId = base.channelId ?? null;
-    const goodbyeChannelId = base.goodbyeChannelId ?? null;
-
-    const welcomeMessage = base.welcomeMessage ?? "Welcome {user} to {server}!";
-    const leaveMessage = base.leaveMessage ?? "{user.tag} has left the server.";
-
-    const welcomeEmbed = base.welcomeEmbed ?? {
+    const welcomeEmbed = {
         title: "🎉 Welcome!",
         description: "Welcome {user} to {server}!",
         color: getColor("success"),
         thumbnail: true,
-        footer: "Welcome to {server}!"
+        thumbnailUrl: null,
+        footer: "Welcome to {server}!",
+        footerIcon: null,
+        ...(base.welcomeEmbed && typeof base.welcomeEmbed === "object"
+            ? base.welcomeEmbed
+            : {})
     };
-
-    const leaveEmbed = base.leaveEmbed ?? {
-        title: "👋 Goodbye",
-        description: "{user.tag} has left the server.",
-        color: getColor("error"),
-        thumbnail: true,
-        footer: "Goodbye from {server}!"
-    };
-
-    const roleIds = Array.isArray(base.roleIds) ? base.roleIds : [];
 
     return {
         ...base,
         enabled: Boolean(base.enabled),
-        channelId,
-        welcomeMessage,
+        channelId: base.channelId ?? null,
+        welcomeMessage: base.welcomeMessage ?? "Welcome {user} to {server}!",
+        welcomeContent: base.welcomeContent ?? '',
+        welcomeSetupComplete: base.welcomeSetupComplete === true,
         welcomeEmbed,
         welcomePing: Boolean(base.welcomePing),
         welcomeImage: base.welcomeImage ?? null,
         goodbyeEnabled: Boolean(base.goodbyeEnabled),
-        goodbyeChannelId,
-        leaveMessage,
-        leaveEmbed,
+        goodbyeChannelId: base.goodbyeChannelId ?? null,
+        leaveMessage: base.leaveMessage ?? "{user.tag} has left the server.",
+        leaveEmbed: base.leaveEmbed ?? {
+            title: "👋 Goodbye",
+            description: "{user.tag} has left the server.",
+            color: getColor("error"),
+            thumbnail: true,
+            footer: "Goodbye from {server}!"
+        },
         dmMessage: base.dmMessage ?? "",
         goodbyePing: Boolean(base.goodbyePing),
-        roleIds,
+        roleIds: Array.isArray(base.roleIds) ? base.roleIds : [],
         autoRoleDelay: base.autoRoleDelay ?? 0,
         joinLogs: base.joinLogs ?? { enabled: false, channelId: null },
         leaveLogs: base.leaveLogs ?? { enabled: false, channelId: null }
@@ -390,12 +387,12 @@ export async function getWelcomeConfig(client, guildId) {
         logger.warn('Database not available for getWelcomeConfig');
         return normalizeWelcomeConfig();
     }
-    
+
     const key = getWelcomeConfigKey(guildId);
+
     try {
         const config = await client.db.get(key, {});
-        const unwrapped = unwrapReplitData(config);
-        return normalizeWelcomeConfig(unwrapped);
+        return normalizeWelcomeConfig(unwrapReplitData(config));
     } catch (error) {
         logger.error(`Error getting welcome config for guild ${guildId}:`, error);
         return normalizeWelcomeConfig();
@@ -404,6 +401,7 @@ export async function getWelcomeConfig(client, guildId) {
 
 export async function saveWelcomeConfig(client, guildId, config) {
     const key = getWelcomeConfigKey(guildId);
+
     try {
         if (!client.db || typeof client.db.set !== 'function') {
             logger.error('Database client is not available for saveWelcomeConfig.');
@@ -411,8 +409,16 @@ export async function saveWelcomeConfig(client, guildId, config) {
         }
 
         const existingConfig = await getWelcomeConfig(client, guildId);
-        const mergedConfig = { ...existingConfig, ...config };
-        
+
+        const mergedConfig = {
+            ...existingConfig,
+            ...config,
+            welcomeEmbed: {
+                ...existingConfig.welcomeEmbed,
+                ...(config.welcomeEmbed || {}),
+            },
+        };
+
         await client.db.set(key, mergedConfig);
         return true;
     } catch (error) {
@@ -424,8 +430,16 @@ export async function saveWelcomeConfig(client, guildId, config) {
 export async function updateWelcomeConfig(client, guildId, updates) {
     try {
         const currentConfig = await getWelcomeConfig(client, guildId);
-        const updatedConfig = { ...currentConfig, ...updates };
-        
+
+        const updatedConfig = {
+            ...currentConfig,
+            ...updates,
+            welcomeEmbed: {
+                ...currentConfig.welcomeEmbed,
+                ...(updates.welcomeEmbed || {}),
+            },
+        };
+
         await saveWelcomeConfig(client, guildId, updatedConfig);
         return updatedConfig;
     } catch (error) {
