@@ -20,6 +20,10 @@ const SHOP_COLOR = 0x4B0000;
 const SHOP_EMOJI = '<:curecoin:1581362944124387451>';
 const SHOP_LOG_CHANNEL_ID = '1582315439600701520';
 
+// Prevents repeated clicks from processing the same confirmation
+// while the first request is still running.
+const activePurchases = new Set();
+
 const shopCommand = {
     data: new SlashCommandBuilder()
         .setName('shop')
@@ -93,8 +97,7 @@ async function showShop(interaction) {
                 }))
             );
 
-        const row = new ActionRowBuilder()
-            .addComponents(selectMenu);
+        const row = new ActionRowBuilder().addComponents(selectMenu);
 
         return interaction.reply({
             embeds: [embed],
@@ -117,10 +120,6 @@ async function showShop(interaction) {
     }
 }
 
-/**
- * Handles shop select menus and buttons.
- * This will be connected to interactionCreate.js next.
- */
 export async function handleShopComponentInteraction(interaction) {
     if (!interaction.customId?.startsWith('shop:')) {
         return false;
@@ -205,9 +204,38 @@ export async function handleShopComponentInteraction(interaction) {
             return true;
         }
 
-        await interaction.deferUpdate();
+        const purchaseKey = `${interaction.guildId}:${ownerId}:${itemId}`;
+
+        if (activePurchases.has(purchaseKey)) {
+            await interaction.reply({
+                content: 'Your purchase is already being processed. Please wait.',
+                ephemeral: true,
+            });
+
+            return true;
+        }
+
+        activePurchases.add(purchaseKey);
+
+        // Acknowledge and disable the confirmation buttons immediately.
+        const disabledRow = new ActionRowBuilder().addComponents(
+            new ButtonBuilder()
+                .setCustomId(`shop:confirm:${ownerId}:${item.id}`)
+                .setLabel('processing...')
+                .setStyle(ButtonStyle.Success)
+                .setDisabled(true),
+            new ButtonBuilder()
+                .setCustomId(`shop:cancel:${ownerId}`)
+                .setLabel('cancel')
+                .setStyle(ButtonStyle.Secondary)
+                .setDisabled(true)
+        );
 
         try {
+            await interaction.update({
+                components: [disabledRow],
+            });
+
             const result = await createShopPurchase(
                 interaction.client,
                 interaction.guildId,
@@ -318,9 +346,13 @@ export async function handleShopComponentInteraction(interaction) {
                     'Please contact an admin before trying again.',
                 embeds: [],
                 components: [],
+            }).catch((replyError) => {
+                logger.error('Could not update shop purchase response:', replyError);
             });
 
             return true;
+        } finally {
+            activePurchases.delete(purchaseKey);
         }
     }
 
