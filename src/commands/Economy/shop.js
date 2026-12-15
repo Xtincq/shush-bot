@@ -13,6 +13,7 @@ import {
     getShopCatalog,
     getShopItem,
     createShopPurchase,
+    updateShopPurchase,
 } from '../../services/shopService.js';
 import { logger } from '../../utils/logger.js';
 
@@ -167,12 +168,24 @@ async function notifyShopStaff(interaction, item, result) {
             )
             .setTimestamp();
 
-        await logChannel.send({
+        const logMessage = await logChannel.send({
             embeds: [orderEmbed],
             allowedMentions: {
                 parse: [],
             },
         });
+
+        if (result.order?.id && interaction.guildId) {
+            await updateShopPurchase(
+                interaction.client,
+                interaction.guildId,
+                result.order.id,
+                {
+                    logChannelId: logChannel.id,
+                    logMessageId: logMessage.id,
+                }
+            );
+        }
 
         return true;
     } catch (error) {
