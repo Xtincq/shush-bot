@@ -60,6 +60,9 @@ function createPageEmbed(targetUser, orbsData, page) {
     });
 
     embed.setColor(0x4B0000);
+    embed.setThumbnail(
+        'https://raw.githubusercontent.com/Xtincq/shush-bot/main/assets/cherries.webp'
+);
 
     embed.setAuthor({
         name: `${targetUser.username}'s cherries`
