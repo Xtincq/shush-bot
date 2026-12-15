@@ -18,6 +18,8 @@ const ENABLED_COMMANDS = new Set([
     'corder',
     'setupwelcome',
     'evvy',
+    'suyu',
+    'christina',
 ]);
 
 // Recursively find command files.
