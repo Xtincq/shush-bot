@@ -30,7 +30,7 @@ import { logger } from '../utils/logger.js';
 const DEFAULT_WELCOME_CHANNEL_ID = '1580451047086751877';
 
 const DEFAULT_WELCOME_MESSAGE =
-    '𓂃 ࣪⋆:love_letter:₊˚ ༘   welcome   to   ノ  **cure**  <a:0_winter_pxl2:1581844609175396502>\n\n<:emoji_225:1581856273022980256>  .°  ： {guild.count}   ◞   [guide](https://discord.com/channels/1565529813417205840/1565584141175619644) ◞ [help](https://discord.com/channels/1565529813417205840/1571390089525723146)\n\n> **invite**   your   friends   and   say   hi   to  **__us!__**';
+    '𓂃 ࣪⋆:love_letter:₊˚ ༘   welcome   to   ノ  **cure**  <a:0_winter_pxl2:1581844609172986502>\n\n<:emoji_225:1581856273022980256>  .°  ： {guild.count}   ◞   [guide](https://discord.com/channels/1565529813417205840/1565584141175619644) ◞ [help](https://discord.com/channels/1565529813417205840/1571390089525723146)\n\n> **invite**   your   friends   and   say   hi   to  **__us!__**';
 
 function isValidHttpUrl(value) {
     try {
@@ -61,10 +61,7 @@ function buildWelcomeEmbed(welcomeConfig, user, guild) {
 
     if (embedConfig.footer) {
         const footer = {
-            text: formatWelcomeMessage(
-                embedConfig.footer,
-                { user, guild }
-            ),
+            text: formatWelcomeMessage(embedConfig.footer, { user, guild }),
         };
 
         if (
@@ -77,18 +74,21 @@ function buildWelcomeEmbed(welcomeConfig, user, guild) {
         embed.setFooter(footer);
     }
 
-    if (
-        embedConfig.thumbnailUrl &&
-        isValidHttpUrl(embedConfig.thumbnailUrl)
-    ) {
-        embed.setThumbnail(embedConfig.thumbnailUrl);
-    } else if (embedConfig.thumbnail !== false) {
-        embed.setThumbnail(
-            user.displayAvatarURL({
-                extension: 'png',
-                size: 256,
-            })
-        );
+    // The thumbnail toggle controls both custom thumbnails and avatars.
+    if (embedConfig.thumbnail !== false) {
+        if (
+            embedConfig.thumbnailUrl &&
+            isValidHttpUrl(embedConfig.thumbnailUrl)
+        ) {
+            embed.setThumbnail(embedConfig.thumbnailUrl);
+        } else {
+            embed.setThumbnail(
+                user.displayAvatarURL({
+                    extension: 'png',
+                    size: 256,
+                })
+            );
+        }
     }
 
     if (
@@ -136,7 +136,7 @@ export default {
                 const me = guild.members.me ??
                     await guild.members.fetchMe();
 
-                if (!channel || !channel.isTextBased()) {
+                if (!channel || !channel.isTextBased() || !channel.send) {
                     logger.warn(
                         `Welcome channel ${welcomeChannelId} was not found or is not text-based.`
                     );
@@ -165,21 +165,24 @@ export default {
                                 ? welcomeConfig.welcomePing === true
                                 : true;
 
-                        const messageContent =
-                            welcomeConfig?.welcomeContent
-                                ? formatWelcomeMessage(
-                                    welcomeConfig.welcomeContent,
-                                    { user, guild }
-                                )
-                                : null;
+                        const customContent = welcomeConfig?.welcomeContent
+                            ? formatWelcomeMessage(
+                                welcomeConfig.welcomeContent,
+                                { user, guild }
+                            )
+                            : '';
+
+                        // Always include the new member's mention when ping is enabled.
+                        const messageContent = [
+                            shouldPing ? user.toString() : '',
+                            customContent,
+                        ]
+                            .filter(Boolean)
+                            .join('\n');
 
                         const welcomeMessage = await channel.send({
-                            content: messageContent || (
-                                shouldPing ? user.toString() : undefined
-                            ),
-
+                            content: messageContent || undefined,
                             embeds: [embed],
-
                             allowedMentions: {
                                 users: shouldPing ? [user.id] : [],
                             },
