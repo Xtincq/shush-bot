@@ -12,6 +12,7 @@ import {
     TextInputBuilder,
     TextInputStyle,
     StringSelectMenuBuilder,
+    PermissionFlagsBits,
 } from 'discord.js';
 
 import {
@@ -179,13 +180,13 @@ async function editDashboard(interaction, cfg, guild) {
     });
 }
 
-async function openTextModal(
-    interaction,
+async function showSettingModal(
+    component,
     customId,
     title,
     label,
     value,
-    maxLength = 1000,
+    maxLength,
 ) {
     const modal = new ModalBuilder()
         .setCustomId(customId)
@@ -202,12 +203,12 @@ async function openTextModal(
             ),
         );
 
-    await interaction.showModal(modal);
+    await component.showModal(modal);
 
-    return interaction.awaitModalSubmit({
+    return component.awaitModalSubmit({
         filter: submitted =>
             submitted.customId === customId &&
-            submitted.user.id === interaction.user.id,
+            submitted.user.id === component.user.id,
         time: 120_000,
     }).catch(() => null);
 }
@@ -237,20 +238,14 @@ export async function setupWelcomeWizard(interaction, client) {
 
     await editDashboard(interaction, cfg, guild);
 
+    const dashboardMessage = await interaction.fetchReply();
+
     const filter = component =>
         component.user.id === interaction.user.id &&
-        component.customId.startsWith('setupwelcome_');
+        component.customId.startsWith(`setupwelcome_`);
 
-    const collector = interaction.channel.createMessageComponentCollector({
+    const collector = dashboardMessage.createMessageComponentCollector({
         filter,
-        time: TIMEOUT,
-    });
-
-    const channelCollector = interaction.channel.createMessageComponentCollector({
-        componentType: ComponentType.ChannelSelect,
-        filter: component =>
-            component.user.id === interaction.user.id &&
-            component.customId === `setupwelcome_channel_${guildId}`,
         time: TIMEOUT,
     });
 
@@ -263,20 +258,17 @@ export async function setupWelcomeWizard(interaction, client) {
                 const selected = component.values[0];
 
                 if (selected === 'channel') {
-                    await component.deferUpdate();
-
-                    const selector = new ChannelSelectMenuBuilder()
-                        .setCustomId(`setupwelcome_channel_${guildId}`)
-                        .setPlaceholder('Select a welcome channel')
-                        .addChannelTypes(ChannelType.GuildText)
-                        .setMaxValues(1);
-
-                    await interaction.followUp({
-                        content: 'Choose the welcome channel:',
+                    await component.update({
                         components: [
-                            new ActionRowBuilder().addComponents(selector),
+                            new ActionRowBuilder().addComponents(
+                                new ChannelSelectMenuBuilder()
+                                    .setCustomId(`setupwelcome_channel_${guildId}`)
+                                    .setPlaceholder('Select a welcome channel')
+                                    .addChannelTypes(ChannelType.GuildText)
+                                    .setMaxValues(1),
+                            ),
+                            ...buildComponents(guildId, cfg).slice(1),
                         ],
-                        flags: MessageFlags.Ephemeral,
                     });
 
                     return;
@@ -335,7 +327,7 @@ export async function setupWelcomeWizard(interaction, client) {
                 const modalId =
                     `setupwelcome_${selected}_modal_${guildId}`;
 
-                const submitted = await openTextModal(
+                const submitted = await showSettingModal(
                     component,
                     modalId,
                     setting.title,
@@ -415,6 +407,39 @@ export async function setupWelcomeWizard(interaction, client) {
             }
 
             if (
+                component.isChannelSelectMenu() &&
+                component.customId === `setupwelcome_channel_${guildId}`
+            ) {
+                await component.deferUpdate();
+
+                const channel = component.channels.first();
+
+                if (!channel) return;
+
+                const me = await guild.members.fetchMe();
+                const permissions = channel.permissionsFor(me);
+
+                if (
+                    !permissions?.has([
+                        PermissionFlagsBits.ViewChannel,
+                        PermissionFlagsBits.SendMessages,
+                        PermissionFlagsBits.EmbedLinks,
+                    ])
+                ) {
+                    await interaction.followUp({
+                        content: 'I need View Channel, Send Messages, and Embed Links permissions in that channel.',
+                        flags: MessageFlags.Ephemeral,
+                    });
+                    return;
+                }
+
+                cfg.channelId = channel.id;
+
+                await editDashboard(interaction, cfg, guild);
+                return;
+            }
+
+            if (
                 component.isButton() &&
                 component.customId === `setupwelcome_ping_${guildId}`
             ) {
@@ -474,6 +499,7 @@ export async function setupWelcomeWizard(interaction, client) {
                     flags: MessageFlags.Ephemeral,
                 });
 
+                collector.stop('saved');
                 return;
             }
 
@@ -513,53 +539,13 @@ export async function setupWelcomeWizard(interaction, client) {
         }
     });
 
-    channelCollector.on('collect', async component => {
-        try {
-            await component.deferUpdate();
-
-            const channel = component.channels.first();
-
-            if (!channel) return;
-
-            const me = await guild.members.fetchMe();
-            const permissions = channel.permissionsFor(me);
-
-            if (
-                !permissions?.has([
-                    'ViewChannel',
-                    'SendMessages',
-                    'EmbedLinks',
-                ])
-            ) {
-                await interaction.followUp({
-                    content: 'I need View Channel, Send Messages, and Embed Links permissions in that channel.',
-                    flags: MessageFlags.Ephemeral,
-                });
-                return;
-            }
-
-            cfg.channelId = channel.id;
-
-            await interaction.followUp({
-                content: `Welcome channel set to ${channel}. Press **Save** to apply it.`,
-                flags: MessageFlags.Ephemeral,
-            });
-
-            await editDashboard(interaction, cfg, guild);
-        } catch (error) {
-            logger.error('Welcome channel selection error:', error);
-        }
-    });
-
     collector.on('end', async () => {
-        channelCollector.stop();
-
         try {
             await interaction.editReply({
                 components: [],
             });
         } catch {
-            // The original interaction may have expired.
+            // The interaction may have expired.
         }
     });
 }
