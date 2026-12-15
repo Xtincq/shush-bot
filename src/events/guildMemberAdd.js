@@ -1,20 +1,36 @@
 
-import { Events, EmbedBuilder, PermissionFlagsBits } from 'discord.js';
+import {
+    Events,
+    EmbedBuilder,
+    PermissionFlagsBits,
+} from 'discord.js';
+
 import { getGuildConfig } from '../services/config/guildConfig.js';
+
 import {
     getWelcomeConfig,
-    setBirthday as dbSetBirthday
+    setBirthday as dbSetBirthday,
 } from '../utils/database.js';
+
 import { formatWelcomeMessage } from '../utils/welcome.js';
-import { logEvent, EVENT_TYPES } from '../services/loggingService.js';
+
+import {
+    logEvent,
+    EVENT_TYPES,
+} from '../services/loggingService.js';
+
 import {
     getServerCounters,
-    updateCounter
+    updateCounter,
 } from '../services/serverstatsService.js';
+
 import { openWelcomeRewardWindow } from '../services/welcomeRewardService.js';
 import { logger } from '../utils/logger.js';
 
-const WELCOME_CHANNEL_ID = '1580451047086751877';
+const DEFAULT_WELCOME_CHANNEL_ID = '1580451047086751877';
+
+const DEFAULT_WELCOME_MESSAGE =
+    '𓂃 ࣪⋆:love_letter:₊˚ ༘   welcome   to   ノ  **cure**  <a:0_winter_pxl2:1581844609175396502>\n\n<:emoji_225:1581856273022980256>  .°  ： {guild.count}   ◞   [guide](https://discord.com/channels/1565529813417205840/1565584141175619644) ◞ [help](https://discord.com/channels/1565529813417205840/1571390089525723146)\n\n> **invite**   your   friends   and   say   hi   to  **__us!__**';
 
 export default {
     name: Events.GuildMemberAdd,
@@ -34,14 +50,18 @@ export default {
                 guild.id
             );
 
-            // Send welcome message to #general.
             logger.info(
                 `guildMemberAdd triggered for ${user.tag} (${user.id})`
             );
 
+            // Send the configured welcome message.
             try {
+                const welcomeChannelId =
+                    welcomeConfig?.channelId ||
+                    DEFAULT_WELCOME_CHANNEL_ID;
+
                 const channel = await guild.channels.fetch(
-                    WELCOME_CHANNEL_ID
+                    welcomeChannelId
                 );
 
                 const me = guild.members.me ??
@@ -49,7 +69,7 @@ export default {
 
                 if (!channel || !channel.isTextBased()) {
                     logger.warn(
-                        `Welcome channel ${WELCOME_CHANNEL_ID} was not found or is not text-based.`
+                        `Welcome channel ${welcomeChannelId} was not found or is not text-based.`
                     );
                 } else {
                     const permissions = channel.permissionsFor(me);
@@ -58,31 +78,86 @@ export default {
                         !permissions?.has([
                             PermissionFlagsBits.ViewChannel,
                             PermissionFlagsBits.SendMessages,
-                            PermissionFlagsBits.EmbedLinks
+                            PermissionFlagsBits.EmbedLinks,
                         ])
                     ) {
                         logger.warn(
-                            `Bot is missing permissions in welcome channel ${WELCOME_CHANNEL_ID}.`
+                            `Bot is missing permissions in welcome channel ${welcomeChannelId}.`
                         );
                     } else {
+                        const embedConfig =
+                            welcomeConfig?.welcomeEmbed || {};
+
                         const description = formatWelcomeMessage(
-                            '𓂃 ࣪⋆:love_letter:₊˚ ༘   welcome   to   ノ  **cure**  <a:0_winter_pxl2:1581844609175396502>\n\n<:emoji_225:1581856273022980256>  .°  ： {guild.count}   ◞   [guide](https://discord.com/channels/1565529813417205840/1565584141175619644) ◞ [help](https://discord.com/channels/1565529813417205840/1571390089525723146)\n\n> **invite**   your   friends   and   say   hi   to  **__us!__**',
+                            welcomeConfig?.welcomeMessage ||
+                                DEFAULT_WELCOME_MESSAGE,
                             {
                                 user,
-                                guild
+                                guild,
                             }
                         );
 
                         const embed = new EmbedBuilder()
-                            .setColor('#ffffff')
+                            .setColor(
+                                embedConfig.color || '#ffffff'
+                            )
                             .setDescription(description);
 
+                        // Optional embed title.
+                        if (embedConfig.title) {
+                            embed.setTitle(
+                                formatWelcomeMessage(
+                                    embedConfig.title,
+                                    { user, guild }
+                                )
+                            );
+                        }
+
+                        // Optional footer.
+                        if (embedConfig.footer) {
+                            embed.setFooter({
+                                text: formatWelcomeMessage(
+                                    embedConfig.footer,
+                                    { user, guild }
+                                ),
+                            });
+                        }
+
+                        // Member avatar thumbnail.
+                        if (embedConfig.thumbnail !== false) {
+                            embed.setThumbnail(
+                                user.displayAvatarURL({
+                                    extension: 'png',
+                                    size: 256,
+                                })
+                            );
+                        }
+
+                        // Optional large welcome image.
+                        if (welcomeConfig?.welcomeImage) {
+                            embed.setImage(
+                                welcomeConfig.welcomeImage
+                            );
+                        }
+
+                        // Before the new wizard is used, preserve
+                        // the previous behavior of pinging the member.
+                        // After setup, use the saved ping preference.
+                        const shouldPing =
+                            welcomeConfig?.welcomeSetupComplete === true
+                                ? welcomeConfig.welcomePing === true
+                                : true;
+
                         const welcomeMessage = await channel.send({
-                            content: user.toString(),
+                            content: shouldPing
+                                ? user.toString()
+                                : undefined,
+
                             embeds: [embed],
+
                             allowedMentions: {
-                                users: [user.id]
-                            }
+                                users: shouldPing ? [user.id] : [],
+                            },
                         });
 
                         // Open the 10-second Orbs reward window.
@@ -96,7 +171,7 @@ export default {
                             `Welcome message sent for ${user.tag}.`
                         );
 
-                        // Delete the welcome message after 10 seconds.
+                        // Always delete the welcome message after 10 seconds.
                         setTimeout(async () => {
                             try {
                                 await welcomeMessage.delete();
@@ -177,9 +252,11 @@ export default {
                             `**Members:** ${guild.memberCount}`,
                         ],
                         quoted: false,
-                        thumbnail: user.displayAvatarURL({ dynamic: true }),
+                        thumbnail: user.displayAvatarURL({
+                            dynamic: true,
+                        }),
                         userId: user.id,
-                    }
+                    },
                 });
             } catch (error) {
                 logger.debug(
@@ -258,7 +335,7 @@ export default {
                 error
             );
         }
-    }
+    },
 };
 
 async function handleVerification(
@@ -285,13 +362,13 @@ async function handleVerification(
                 userId: member.id,
                 userTag: member.user.tag,
                 roleName: result.roleName,
-                criteria: result.criteria
+                criteria: result.criteria,
             });
         } else {
             logger.debug('User not auto-verified on join', {
                 guildId: guild.id,
                 userId: member.id,
-                reason: result.reason
+                reason: result.reason,
             });
         }
 
@@ -300,7 +377,7 @@ async function handleVerification(
             guildId: guild.id,
             userId: member.id,
             userTag: member.user.tag,
-            error: error.message
+            error: error.message,
         });
     }
 }
