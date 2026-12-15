@@ -8,7 +8,7 @@ import { logger } from '../../utils/logger.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-// Only commands listed here will be loaded and registered.
+// Only commands listed here will be loaded.
 const ENABLED_COMMANDS = new Set([
     'cherries',
     'cgive',
@@ -17,6 +17,14 @@ const ENABLED_COMMANDS = new Set([
     'shop',
     'corder',
     'setupwelcome',
+    'evvy',
+    'suyu',
+    'christina',
+]);
+
+// These commands work with the comma prefix only.
+// They will not be registered as slash commands.
+const PREFIX_ONLY_COMMANDS = new Set([
     'evvy',
     'suyu',
     'christina',
@@ -116,12 +124,16 @@ export async function loadCommands(client) {
 }
 
 // Convert loaded commands into Discord API payloads.
+// Prefix-only commands are deliberately excluded.
 export function collectCommandPayloads(client) {
     const commands = [];
     const registeredNames = new Set();
 
     for (const [name, command] of client.commands) {
-        if (!ENABLED_COMMANDS.has(name)) {
+        if (
+            !ENABLED_COMMANDS.has(name) ||
+            PREFIX_ONLY_COMMANDS.has(name)
+        ) {
             continue;
         }
 
@@ -284,7 +296,8 @@ export async function registerGlobalCommands(
     }
 
     const commandsToRegister = commands.filter(command =>
-        ENABLED_COMMANDS.has(command.name)
+        ENABLED_COMMANDS.has(command.name) &&
+        !PREFIX_ONLY_COMMANDS.has(command.name)
     );
 
     logger.info(
