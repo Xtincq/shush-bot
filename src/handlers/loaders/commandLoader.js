@@ -20,6 +20,7 @@ const ENABLED_COMMANDS = new Set([
     'evvy',
     'suyu',
     'christina',
+    'orange',
 ]);
 
 // These commands work with the comma prefix only.
@@ -28,6 +29,7 @@ const PREFIX_ONLY_COMMANDS = new Set([
     'evvy',
     'suyu',
     'christina',
+    'orange',
 ]);
 
 // Recursively find command files.
