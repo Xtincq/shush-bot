@@ -59,7 +59,9 @@ export async function getOrbsData(client, guildId, userId) {
         inactiveVoiceMs: Math.max(0, Number(data?.inactiveVoiceMs) || 0),
         welcomes: Math.max(0, Number(data?.welcomes) || 0),
         welcomeRewardClaims: Array.isArray(data?.welcomeRewardClaims)
-            ? data.welcomeRewardClaims.filter(id => typeof id === 'string')
+            ? data.welcomeRewardClaims.filter(
+                (id) => typeof id === 'string'
+            )
             : [],
     };
 }
@@ -142,10 +144,10 @@ export async function spendOrbs(client, guildId, userId, amount) {
     });
 }
 
-
 /**
  * Creates a shop order and deducts Orbs inside the user's existing queue.
- * This prevents other Orbs operations from racing against a purchase.
+ * Checks for an existing order before charging to prevent duplicate
+ * purchases using the same confirmation token.
  */
 export async function purchaseOrbsWithOrder(
     client,
@@ -153,7 +155,8 @@ export async function purchaseOrbsWithOrder(
     userId,
     amount,
     createOrder,
-    markPending
+    markPending,
+    findExistingOrder = null
 ) {
     if (!Number.isSafeInteger(amount) || amount <= 0) {
         throw new Error('Amount must be a positive whole number.');
@@ -161,13 +164,34 @@ export async function purchaseOrbsWithOrder(
 
     if (
         typeof createOrder !== 'function' ||
-        typeof markPending !== 'function'
+        typeof markPending !== 'function' ||
+        (
+            findExistingOrder !== null &&
+            typeof findExistingOrder !== 'function'
+        )
     ) {
-        throw new Error('Shop purchase callbacks are required.');
+        throw new Error('Shop purchase callbacks are invalid.');
     }
 
     return runForUser(guildId, userId, async () => {
         const data = await getOrbsData(client, guildId, userId);
+
+        // Check for an existing order inside the user's queue.
+        if (findExistingOrder) {
+            const existingOrder = await findExistingOrder();
+
+            if (existingOrder) {
+                return {
+                    success: existingOrder.status === 'pending',
+                    status: existingOrder.status,
+                    order: existingOrder,
+                    spent: 0,
+                    balance: data.balance,
+                    duplicate: true,
+                    needsReview: existingOrder.status !== 'pending',
+                };
+            }
+        }
 
         if (data.balance < amount) {
             return {
@@ -178,7 +202,7 @@ export async function purchaseOrbsWithOrder(
             };
         }
 
-        // First create a persistent processing order.
+        // Create the persistent processing order first.
         const order = await createOrder();
 
         if (!order) {
@@ -191,8 +215,8 @@ export async function purchaseOrbsWithOrder(
         try {
             await saveOrbsData(client, guildId, userId, data);
         } catch (error) {
-            // The write could have reached the database before failing.
-            // Leave the order in processing status for staff review.
+            // The database write may have succeeded despite the error.
+            // Leave the order for staff review instead of retrying.
             logger.error(
                 `Could not confirm Orbs deduction for shop order ${order.id}:`,
                 error
@@ -203,10 +227,11 @@ export async function purchaseOrbsWithOrder(
                 reason: 'needs_review',
                 order,
                 balance: originalBalance,
+                needsReview: true,
             };
         }
 
-        // The Orbs deduction succeeded. Mark the order as pending.
+        // Deduction succeeded. Mark the order as pending.
         try {
             const updatedOrder = await markPending(order);
 
@@ -219,7 +244,7 @@ export async function purchaseOrbsWithOrder(
                 needsReview: false,
             };
         } catch (error) {
-            // Payment succeeded, but order status needs staff attention.
+            // Payment succeeded, but the order needs staff review.
             logger.error(
                 `Shop order ${order.id} was paid but could not be marked pending:`,
                 error
@@ -237,11 +262,15 @@ export async function purchaseOrbsWithOrder(
     });
 }
 
-
 /**
  * Awards the welcome reward once per newcomer for each member.
  */
-export async function awardWelcomeOrbs(client, guildId, userId, newcomerId) {
+export async function awardWelcomeOrbs(
+    client,
+    guildId,
+    userId,
+    newcomerId
+) {
     if (!guildId || !userId || !newcomerId) {
         throw new Error('Missing information for welcome reward.');
     }
