@@ -16,13 +16,16 @@ import {
 import { InteractionHelper } from '../../utils/interactionHelper.js';
 import { getOrbsData } from '../../services/orbsService.js';
 
+const SHOP_EMOJI = '<:curecoin:1582325642995957770>';
+
 const ACTIVE_VOICE_INTERVAL_MS = 60 * 60 * 1000;
 const INACTIVE_VOICE_INTERVAL_MS = 4 * 60 * 60 * 1000;
 
 const PAGE_NAMES = [
-    'Messages',
-    'Active Voice',
-    'Inactive Voice'
+    'main page',
+    'messages',
+    'active voice',
+    'inactive voice'
 ];
 
 function formatVoiceTime(milliseconds) {
@@ -31,17 +34,6 @@ function formatVoiceTime(milliseconds) {
     const minutes = totalMinutes % 60;
 
     return `${hours}h ${minutes}m`;
-}
-
-function getProgressBar(progress, total) {
-    const percentage = Math.min(
-        100,
-        Math.floor((progress / total) * 100)
-    );
-
-    const filled = Math.floor(percentage / 10);
-
-    return `${'🟩'.repeat(filled)}${'⬛'.repeat(10 - filled)} ${percentage}%`;
 }
 
 function createNavigationRow(page) {
@@ -62,128 +54,96 @@ function createNavigationRow(page) {
     );
 }
 
-function createPageEmbed(targetUser, requestingUser, orbsData, page) {
+function createPageEmbed(targetUser, orbsData, page) {
     const embed = createEmbed({
-        title: `${targetUser.username}'s Orbs`,
-        description: `Orbs balance: **${orbsData.balance.toLocaleString()}**`,
+        description: ''
     });
 
-    if (page === 0) {
-        const messageProgress = orbsData.messages % 100;
-        const messagesUntilReward = 100 - messageProgress;
+    embed.setColor(0x4B0000);
 
+    embed.setAuthor({
+        name: `${targetUser.username}'s cherries`
+    });
+
+    const cherries = `${orbsData.balance} ${SHOP_EMOJI}`;
+
+    if (page === 0) {
         embed.addFields(
             {
-                name: '💬 Total Messages',
-                value: orbsData.messages.toLocaleString(),
-                inline: true,
+                name: '**cherries**:',
+                value: cherries
             },
             {
-                name: '🎯 Next Message Reward',
-                value:
-                    `${messageProgress}/100 messages\n` +
-                    `${messagesUntilReward} messages remaining\n` +
-                    '**10 Orbs**',
-                inline: false,
+                name: 'message progress:',
+                value: `${orbsData.messages % 100} / 100`
             },
             {
-                name: '📊 Message Progress',
-                value: getProgressBar(messageProgress, 100),
-                inline: false,
+                name: 'active voice progress:',
+                value: `${formatVoiceTime(orbsData.activeVoiceMs)} / 1h`
+            },
+            {
+                name: 'inactive voice progress:',
+                value: `${formatVoiceTime(orbsData.inactiveVoiceMs)} / 4h`
             }
         );
     }
 
     if (page === 1) {
-        const activeVoiceMs = orbsData.activeVoiceMs;
-
-        const activeVoiceRemaining = Math.max(
-            0,
-            ACTIVE_VOICE_INTERVAL_MS - activeVoiceMs
-        );
-
         embed.addFields(
             {
-                name: '🎙️ Active Voice Time',
-                value:
-                    `${formatVoiceTime(activeVoiceMs)} / 1h`,
-                inline: true,
+                name: '**cherries**:',
+                value: cherries
             },
             {
-                name: '⏳ Time Remaining',
-                value: formatVoiceTime(activeVoiceRemaining),
-                inline: true,
+                name: '**message progress**:',
+                value: `${orbsData.messages % 100} / 100`,
+                inline: true
             },
             {
-                name: '✨ Voice Reward',
-                value: '**50 Orbs every 60 minutes**',
-                inline: false,
-            },
-            {
-                name: '📊 Active Voice Progress',
-                value: getProgressBar(
-                    activeVoiceMs,
-                    ACTIVE_VOICE_INTERVAL_MS
-                ),
-                inline: false,
-            },
-            {
-                name: 'ℹ️ Requirements',
-                value:
-                    'You must be connected to a voice channel, ' +
-                    'unmuted and undeafened.',
-                inline: false,
+                name: '**reward**:',
+                value: `10 ${SHOP_EMOJI}`
             }
         );
     }
 
     if (page === 2) {
-        const inactiveVoiceMs = orbsData.inactiveVoiceMs;
-
-        const inactiveVoiceRemaining = Math.max(
-            0,
-            INACTIVE_VOICE_INTERVAL_MS - inactiveVoiceMs
-        );
-
         embed.addFields(
             {
-                name: '🔇 Inactive Voice Time',
-                value:
-                    `${formatVoiceTime(inactiveVoiceMs)} / 4h`,
-                inline: true,
+                name: '**cherries**:',
+                value: cherries
             },
             {
-                name: '⏳ Time Remaining',
-                value: formatVoiceTime(inactiveVoiceRemaining),
-                inline: true,
+                name: '**active voice progress**:',
+                value: `${formatVoiceTime(orbsData.activeVoiceMs)} / 1h`,
+                inline: true
             },
             {
-                name: '✨ Voice Reward',
-                value: '**75 Orbs every 4 hours**',
-                inline: false,
+                name: '**reward**:',
+                value: `50 ${SHOP_EMOJI}`
+            }
+        );
+    }
+
+    if (page === 3) {
+        embed.addFields(
+            {
+                name: '**cherries**:',
+                value: cherries
             },
             {
-                name: '📊 Inactive Voice Progress',
-                value: getProgressBar(
-                    inactiveVoiceMs,
-                    INACTIVE_VOICE_INTERVAL_MS
-                ),
-                inline: false,
+                name: '**inactive voice progress**:',
+                value: `${formatVoiceTime(orbsData.inactiveVoiceMs)} / 4h`,
+                inline: true
             },
             {
-                name: 'ℹ️ Requirements',
-                value:
-                    'You are AFK in a voice channel.',
-                inline: false,
+                name: '**reward**:',
+                value: `75 ${SHOP_EMOJI}`
             }
         );
     }
 
     embed.setFooter({
-        text:
-            `Page ${page + 1} of ${PAGE_NAMES.length} • ` +
-            `${PAGE_NAMES[page]} • Requested by ${requestingUser.tag}`,
-        iconURL: requestingUser.displayAvatarURL(),
+        text: `page ${page + 1}/4  ⋅⋅ ${PAGE_NAMES[page]} ⋅⋅ /cures`
     });
 
     return embed;
@@ -234,28 +194,23 @@ export default {
 
         await InteractionHelper.safeEditReply(interaction, {
             embeds: [
-                createPageEmbed(
-                    targetUser,
-                    interaction.user,
-                    orbsData,
-                    currentPage
-                )
+                createPageEmbed(targetUser, orbsData, currentPage)
             ],
-            components: [createNavigationRow(currentPage)],
+            components: [createNavigationRow(currentPage)]
         });
 
         const reply = await interaction.fetchReply();
 
         const collector = reply.createMessageComponentCollector({
             componentType: ComponentType.Button,
-            time: 120000,
+            time: 120000
         });
 
-                collector.on('collect', async buttonInteraction => {
+        collector.on('collect', async buttonInteraction => {
             if (buttonInteraction.user.id !== interaction.user.id) {
                 await buttonInteraction.reply({
                     content: 'Only the person who ran /orbs can use these buttons.',
-                    ephemeral: true,
+                    ephemeral: true
                 });
                 return;
             }
@@ -275,21 +230,16 @@ export default {
 
             await interaction.editReply({
                 embeds: [
-                    createPageEmbed(
-                        targetUser,
-                        interaction.user,
-                        orbsData,
-                        currentPage
-                    )
+                    createPageEmbed(targetUser, orbsData, currentPage)
                 ],
-                components: [createNavigationRow(currentPage)],
+                components: [createNavigationRow(currentPage)]
             });
         });
 
         collector.on('end', async () => {
             try {
                 await interaction.editReply({
-                    components: [],
+                    components: []
                 });
             } catch (error) {
                 // The original reply may no longer be available.
