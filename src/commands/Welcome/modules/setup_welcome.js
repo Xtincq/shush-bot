@@ -56,19 +56,15 @@ function buildWelcomeEmbed(cfg, guild, user) {
         );
     }
 
-    const footerText = embedConfig.footer?.trim() || '';
-    const footerIcon = embedConfig.footerIcon?.trim() || '';
+    embed.setFooter({
+    text: embedConfig.footer.trim(),
+    iconURL: embedConfig.footerIcon.trim(),
+});
 
-    if (footerText || (footerIcon && isValidHttpUrl(footerIcon))) {
-        embed.setFooter({
-            text: footerText
-                ? formatWelcomeMessage(footerText, { user, guild })
-                : '\u200B',
-            ...(footerIcon && isValidHttpUrl(footerIcon)
-                ? { iconURL: footerIcon }
-                : {}),
-        });
-    }
+console.log(
+    '[FOOTER AFTER SET]',
+    JSON.stringify(embed.toJSON().footer, null, 2)
+);
 
     if (embedConfig.thumbnail !== false) {
         if (
