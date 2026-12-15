@@ -89,10 +89,8 @@ export async function createShopPurchase(
         throw new Error('Invalid purchase confirmation ID.');
     }
 
-    // Use the same ID for retries of the same confirmation.
     const purchaseId = idempotencyKey || randomUUID();
     const key = getOrderKey(guildId, purchaseId);
-
     const now = Date.now();
 
     const order = {
@@ -108,6 +106,10 @@ export async function createShopPurchase(
         updatedAt: now,
         fulfilledAt: null,
         fulfilledBy: null,
+        completedAt: null,
+        completedBy: null,
+        logChannelId: null,
+        logMessageId: null,
     };
 
     return purchaseOrbsWithOrder(
@@ -116,7 +118,6 @@ export async function createShopPurchase(
         userId,
         item.price,
 
-        // Create the persistent processing order.
         async () => {
             const saved = await client.db.set(key, order);
 
@@ -127,7 +128,6 @@ export async function createShopPurchase(
             return order;
         },
 
-        // Mark the order pending after the Orbs deduction succeeds.
         async (createdOrder) => {
             const pendingOrder = {
                 ...createdOrder,
@@ -144,7 +144,6 @@ export async function createShopPurchase(
             return pendingOrder;
         },
 
-        // Check for an existing order inside the user's purchase queue.
         async () => {
             const existing = unwrapData(
                 await client.db.get(key, null)
@@ -159,9 +158,7 @@ export async function createShopPurchase(
                 existing.itemId !== item.id ||
                 existing.guildId !== guildId
             ) {
-                throw new Error(
-                    'Purchase confirmation ID conflict.'
-                );
+                throw new Error('Purchase confirmation ID conflict.');
             }
 
             return existing;
@@ -213,17 +210,11 @@ export async function getShopPurchases(
 
         if (!order) continue;
 
-        if (
-            filters.userId &&
-            order.userId !== filters.userId
-        ) {
+        if (filters.userId && order.userId !== filters.userId) {
             continue;
         }
 
-        if (
-            filters.status &&
-            order.status !== filters.status
-        ) {
+        if (filters.status && order.status !== filters.status) {
             continue;
         }
 
