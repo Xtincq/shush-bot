@@ -114,6 +114,33 @@ export async function removeOrbs(client, guildId, userId, amount) {
     });
 }
 
+export async function spendOrbs(client, guildId, userId, amount) {
+    if (!Number.isSafeInteger(amount) || amount <= 0) {
+        throw new Error('Amount must be a positive whole number.');
+    }
+
+    return runForUser(guildId, userId, async () => {
+        const data = await getOrbsData(client, guildId, userId);
+
+        if (data.balance < amount) {
+            return {
+                success: false,
+                spent: 0,
+                balance: data.balance,
+            };
+        }
+
+        data.balance -= amount;
+
+        await saveOrbsData(client, guildId, userId, data);
+
+        return {
+            success: true,
+            spent: amount,
+            balance: data.balance,
+        };
+    });
+}
 /**
  * Awards the welcome reward once per newcomer for each member.
  */
