@@ -550,15 +550,20 @@ export async function setupWelcomeWizard(interaction, client) {
     footerIconValid: isValidHttpUrl(cfg.welcomeEmbed?.footerIcon || ''),
 });
 
-                await interaction.followUp({
-                    content: previewContent || undefined,
-                    embeds: [
-                        buildWelcomeEmbed(
-                            cfg,
-                            guild,
-                            interaction.user,
-                        ),
-                    ],
+                const previewEmbed = buildWelcomeEmbed(
+    cfg,
+    guild,
+    interaction.user,
+);
+
+console.log(
+    '[WELCOME PREVIEW EMBED JSON]',
+    JSON.stringify(previewEmbed.toJSON(), null, 2),
+);
+
+await interaction.followUp({
+    content: previewContent || undefined,
+    embeds: [previewEmbed],
                     allowedMentions: {
                         users: cfg.welcomePing
                             ? [interaction.user.id]
