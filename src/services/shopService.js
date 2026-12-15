@@ -1,7 +1,6 @@
 
 import { randomUUID } from 'node:crypto';
-import { spendOrbs } from './orbsService.js';
-import { logger } from '../utils/logger.js';
+import { purchaseOrbsWithOrder } from './orbsService.js';
 
 const SHOP_ORDER_PREFIX = (guildId) =>
     `guild:${guildId}:shop:purchase:`;
@@ -40,6 +39,7 @@ function requirePersistentDatabase(client) {
         !client?.db ||
         typeof client.db.get !== 'function' ||
         typeof client.db.set !== 'function' ||
+        typeof client.db.list !== 'function' ||
         typeof client.db.isAvailable !== 'function' ||
         !client.db.isAvailable()
     ) {
@@ -57,13 +57,6 @@ export function getShopItem(itemId) {
     return SHOP_ITEMS.find((item) => item.id === itemId) ?? null;
 }
 
-/**
- * Creates an order and deducts its price.
- *
- * The initial processing record is saved before Orbs are deducted.
- * This ensures there is always a persistent record to investigate
- * if the bot stops during a purchase.
- */
 export async function createShopPurchase(
     client,
     guildId,
@@ -84,8 +77,8 @@ export async function createShopPurchase(
     }
 
     const purchaseId = randomUUID();
-    const now = Date.now();
     const key = getOrderKey(guildId, purchaseId);
+    const now = Date.now();
 
     const order = {
         id: purchaseId,
@@ -102,116 +95,49 @@ export async function createShopPurchase(
         fulfilledBy: null,
     };
 
-    // Save the order before deducting currency.
-    const initialSave = await client.db.set(key, order);
+    return purchaseOrbsWithOrder(
+        client,
+        guildId,
+        userId,
+        item.price,
 
-    if (initialSave === false) {
-        throw new Error('Could not save your purchase record. No Orbs were deducted.');
-    }
+        // Save a processing order before deducting Orbs.
+        async () => {
+            const saved = await client.db.set(key, order);
 
-    let spendingResult;
-
-    try {
-        spendingResult = await spendOrbs(
-            client,
-            guildId,
-            userId,
-            item.price
-        );
-    } catch (error) {
-        // The order remains available for staff to investigate.
-        try {
-            await client.db.set(key, {
-                ...order,
-                status: 'failed',
-                failureReason: error.message,
-                updatedAt: Date.now(),
-            });
-        } catch (updateError) {
-            logger.error(
-                `Could not mark failed shop order ${purchaseId}:`,
-                updateError
-            );
-        }
-
-        throw error;
-    }
-
-    if (!spendingResult.success) {
-        try {
-            await client.db.delete(key);
-        } catch (error) {
-            logger.error(
-                `Could not remove unpaid shop order ${purchaseId}:`,
-                error
-            );
-
-            try {
-                await client.db.set(key, {
-                    ...order,
-                    status: 'failed',
-                    failureReason: 'Insufficient balance',
-                    updatedAt: Date.now(),
-                });
-            } catch (updateError) {
-                logger.error(
-                    `Could not update unpaid shop order ${purchaseId}:`,
-                    updateError
-                );
+            if (saved === false) {
+                throw new Error('Could not save the purchase order.');
             }
+
+            return order;
+        },
+
+        // Mark the order pending after the Orbs deduction succeeds.
+        async (createdOrder) => {
+            const pendingOrder = {
+                ...createdOrder,
+                status: 'pending',
+                updatedAt: Date.now(),
+            };
+
+            const saved = await client.db.set(key, pendingOrder);
+
+            if (saved === false) {
+                throw new Error('Could not update the purchase status.');
+            }
+
+            return pendingOrder;
         }
-
-        return {
-            success: false,
-            reason: 'insufficient_balance',
-            balance: spendingResult.balance,
-            required: item.price,
-        };
-    }
-
-    const pendingOrder = {
-        ...order,
-        status: 'pending',
-        updatedAt: Date.now(),
-    };
-
-    try {
-        const updateResult = await client.db.set(key, pendingOrder);
-
-        if (updateResult === false) {
-            throw new Error('Order status update returned false.');
-        }
-    } catch (error) {
-        // The original processing record still exists.
-        // The Orbs have been deducted, so this order must be reviewed.
-        logger.error(
-            `Shop order ${purchaseId} was paid but could not be marked pending:`,
-            error
-        );
-
-        return {
-            success: true,
-            status: 'processing',
-            order: pendingOrder,
-            balance: spendingResult.balance,
-            needsReview: true,
-        };
-    }
-
-    return {
-        success: true,
-        status: 'pending',
-        order: pendingOrder,
-        balance: spendingResult.balance,
-        needsReview: false,
-    };
+    );
 }
 
 export async function getShopPurchase(client, guildId, purchaseId) {
     requirePersistentDatabase(client);
 
-    const key = getOrderKey(guildId, purchaseId);
-    const result = await client.db.get(key, null);
+    const result = await client.db.get(
+        getOrderKey(guildId, purchaseId),
+        null
+    );
 
     return unwrapData(result);
 }
@@ -229,7 +155,7 @@ export async function getShopPurchases(client, guildId, filters = {}) {
     const orders = [];
 
     for (const key of keys) {
-        if (!key.startsWith(prefix)) {
+        if (typeof key !== 'string' || !key.startsWith(prefix)) {
             continue;
         }
 
@@ -251,10 +177,17 @@ export async function getShopPurchases(client, guildId, filters = {}) {
         orders.push(order);
     }
 
-    return orders.sort((a, b) => b.createdAt - a.createdAt);
+    return orders.sort(
+        (a, b) => (b.createdAt || 0) - (a.createdAt || 0)
+    );
 }
 
-export async function updateShopPurchase(client, guildId, purchaseId, updates) {
+export async function updateShopPurchase(
+    client,
+    guildId,
+    purchaseId,
+    updates
+) {
     requirePersistentDatabase(client);
 
     const key = getOrderKey(guildId, purchaseId);
@@ -276,9 +209,9 @@ export async function updateShopPurchase(client, guildId, purchaseId, updates) {
         updatedAt: Date.now(),
     };
 
-    const result = await client.db.set(key, updated);
+    const saved = await client.db.set(key, updated);
 
-    if (result === false) {
+    if (saved === false) {
         throw new Error('Could not update the shop purchase.');
     }
 
