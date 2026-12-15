@@ -229,8 +229,13 @@ export async function setupWelcomeWizard(interaction, client) {
     };
 
     if (!cfg.welcomeMessage) {
-        cfg.welcomeMessage = WELCOME_DEFAULT;
-    }
+    cfg.welcomeMessage = WELCOME_DEFAULT;
+}
+
+// Preserve the existing default ping behavior until setup is saved.
+if (cfg.welcomeSetupComplete !== true) {
+    cfg.welcomePing = true;
+}
 
     await interaction.deferReply({
         flags: MessageFlags.Ephemeral,
