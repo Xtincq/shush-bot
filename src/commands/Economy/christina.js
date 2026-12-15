@@ -1,7 +1,6 @@
 import { SlashCommandBuilder } from 'discord.js';
 
-const CHRISTINA_IMAGE =
-    'https://cdn.discordapp.com/emojis/1577845177488506880.webp?size=96';
+const CHRISTINA = '<:ohdeer:1582530412675072011>';
 
 export default {
     data: new SlashCommandBuilder()
@@ -11,10 +10,10 @@ export default {
     category: 'General',
 
     async execute(interaction) {
-        await interaction.reply(CHRISTINA_IMAGE);
+        await interaction.reply(CHRISTINA);
     },
 
     async prefixExecute(message) {
-        await message.reply(CHRISTINA_IMAGE);
+        await message.reply(CHRISTINA);
     },
 };
