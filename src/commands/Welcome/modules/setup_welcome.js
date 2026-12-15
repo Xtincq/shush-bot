@@ -262,6 +262,10 @@ export async function setupWelcomeWizard(interaction, client) {
     const guild = interaction.guild;
     const guildId = guild.id;
 
+    await interaction.deferReply({
+        ephemeral: true,
+    });
+
     const cfg = await getWelcomeConfig(client, guildId);
 
     cfg.welcomeEmbed = {
@@ -285,9 +289,6 @@ export async function setupWelcomeWizard(interaction, client) {
         cfg.welcomePing = true;
     }
 
-    await interaction.deferReply({
-        flags: MessageFlags.Ephemeral,
-    });
 
     await editDashboard(interaction, cfg, guild);
 
