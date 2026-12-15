@@ -39,7 +39,7 @@ export function formatWelcomeMessage(message, data) {
     const tokens = {
         '{user}': user?.toString?.() || 'User',
         '{user.mention}': user?.toString?.() || 'User',
-        '{user.tag}': user?.tag || 'Unknown#0000',
+        '{user.tag}': user?.tag || 'Unknown',
         '{user.username}': user?.username || 'Unknown',
         '{username}': user?.username || 'Unknown',
         '{user.discriminator}': user?.discriminator || '0000',
