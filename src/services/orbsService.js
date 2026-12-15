@@ -141,6 +141,103 @@ export async function spendOrbs(client, guildId, userId, amount) {
         };
     });
 }
+
+
+/**
+ * Creates a shop order and deducts Orbs inside the user's existing queue.
+ * This prevents other Orbs operations from racing against a purchase.
+ */
+export async function purchaseOrbsWithOrder(
+    client,
+    guildId,
+    userId,
+    amount,
+    createOrder,
+    markPending
+) {
+    if (!Number.isSafeInteger(amount) || amount <= 0) {
+        throw new Error('Amount must be a positive whole number.');
+    }
+
+    if (
+        typeof createOrder !== 'function' ||
+        typeof markPending !== 'function'
+    ) {
+        throw new Error('Shop purchase callbacks are required.');
+    }
+
+    return runForUser(guildId, userId, async () => {
+        const data = await getOrbsData(client, guildId, userId);
+
+        if (data.balance < amount) {
+            return {
+                success: false,
+                reason: 'insufficient_balance',
+                spent: 0,
+                balance: data.balance,
+            };
+        }
+
+        // First create a persistent processing order.
+        const order = await createOrder();
+
+        if (!order) {
+            throw new Error('Could not create the shop order.');
+        }
+
+        const originalBalance = data.balance;
+        data.balance -= amount;
+
+        try {
+            await saveOrbsData(client, guildId, userId, data);
+        } catch (error) {
+            // The write could have reached the database before failing.
+            // Leave the order in processing status for staff review.
+            logger.error(
+                `Could not confirm Orbs deduction for shop order ${order.id}:`,
+                error
+            );
+
+            return {
+                success: false,
+                reason: 'needs_review',
+                order,
+                balance: originalBalance,
+            };
+        }
+
+        // The Orbs deduction succeeded. Mark the order as pending.
+        try {
+            const updatedOrder = await markPending(order);
+
+            return {
+                success: true,
+                status: 'pending',
+                order: updatedOrder || order,
+                spent: amount,
+                balance: data.balance,
+                needsReview: false,
+            };
+        } catch (error) {
+            // Payment succeeded, but order status needs staff attention.
+            logger.error(
+                `Shop order ${order.id} was paid but could not be marked pending:`,
+                error
+            );
+
+            return {
+                success: true,
+                status: 'processing',
+                order,
+                spent: amount,
+                balance: data.balance,
+                needsReview: true,
+            };
+        }
+    });
+}
+
+
 /**
  * Awards the welcome reward once per newcomer for each member.
  */
