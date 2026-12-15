@@ -5,7 +5,6 @@ import {
     ButtonStyle,
     ChannelSelectMenuBuilder,
     ChannelType,
-    ComponentType,
     EmbedBuilder,
     MessageFlags,
     ModalBuilder,
@@ -229,13 +228,13 @@ export async function setupWelcomeWizard(interaction, client) {
     };
 
     if (!cfg.welcomeMessage) {
-    cfg.welcomeMessage = WELCOME_DEFAULT;
-}
+        cfg.welcomeMessage = WELCOME_DEFAULT;
+    }
 
-// Preserve the existing default ping behavior until setup is saved.
-if (cfg.welcomeSetupComplete !== true) {
-    cfg.welcomePing = true;
-}
+    // Preserve the existing default ping behavior until setup is saved.
+    if (cfg.welcomeSetupComplete !== true) {
+        cfg.welcomePing = true;
+    }
 
     await interaction.deferReply({
         flags: MessageFlags.Ephemeral,
@@ -247,7 +246,7 @@ if (cfg.welcomeSetupComplete !== true) {
 
     const filter = component =>
         component.user.id === interaction.user.id &&
-        component.customId.startsWith(`setupwelcome_`);
+        component.customId.startsWith('setupwelcome_');
 
     const collector = dashboardMessage.createMessageComponentCollector({
         filter,
@@ -495,16 +494,26 @@ if (cfg.welcomeSetupComplete !== true) {
                 cfg.welcomeEmbed.description = cfg.welcomeMessage;
                 cfg.welcomeSetupComplete = true;
 
-                await saveWelcomeConfig(client, guildId, cfg);
+                try {
+                    await saveWelcomeConfig(client, guildId, cfg);
 
-                await interaction.followUp({
-                    content:
-                        `Welcome setup saved for <#${cfg.channelId}>.\n` +
-                        'Welcome messages will still be deleted after **10 seconds**.',
-                    flags: MessageFlags.Ephemeral,
-                });
+                    await interaction.followUp({
+                        content:
+                            `Welcome setup saved for <#${cfg.channelId}>.\n` +
+                            'Welcome messages will still be deleted after **10 seconds**.',
+                        flags: MessageFlags.Ephemeral,
+                    });
 
-                collector.stop('saved');
+                    collector.stop('saved');
+                } catch (error) {
+                    logger.error('Failed to save welcome setup:', error);
+
+                    await interaction.followUp({
+                        content: 'Failed to save your welcome settings. Please try again.',
+                        flags: MessageFlags.Ephemeral,
+                    });
+                }
+
                 return;
             }
 
