@@ -68,7 +68,9 @@ export async function createShopPurchase(
     requirePersistentDatabase(client);
 
     if (!guildId || !userId) {
-        throw new Error('A server and user are required to make a purchase.');
+        throw new Error(
+            'A server and user are required to make a purchase.'
+        );
     }
 
     const item = getShopItem(itemId);
@@ -79,35 +81,17 @@ export async function createShopPurchase(
 
     if (
         idempotencyKey !== null &&
-        (typeof idempotencyKey !== 'string' || !/^\d{17,20}$/.test(idempotencyKey))
+        (
+            typeof idempotencyKey !== 'string' ||
+            !/^\d{17,20}$/.test(idempotencyKey)
+        )
     ) {
         throw new Error('Invalid purchase confirmation ID.');
     }
 
-    // Reuse the same order ID for a repeated Discord interaction.
+    // Use the same ID for retries of the same confirmation.
     const purchaseId = idempotencyKey || randomUUID();
     const key = getOrderKey(guildId, purchaseId);
-
-    // Check for an existing order before entering the purchase flow.
-    const existing = unwrapData(await client.db.get(key, null));
-
-    if (existing) {
-        if (
-            existing.userId !== userId ||
-            existing.itemId !== item.id
-        ) {
-            throw new Error('Purchase confirmation ID conflict.');
-        }
-
-        return {
-            success: existing.status === 'pending',
-            status: existing.status,
-            order: existing,
-            balance: null,
-            duplicate: true,
-            needsReview: existing.status === 'processing',
-        };
-    }
 
     const now = Date.now();
 
@@ -132,14 +116,8 @@ export async function createShopPurchase(
         userId,
         item.price,
 
+        // Create the persistent processing order.
         async () => {
-            // Check again inside the user's queue.
-            const current = unwrapData(await client.db.get(key, null));
-
-            if (current) {
-                throw new Error('This purchase confirmation was already used.');
-            }
-
             const saved = await client.db.set(key, order);
 
             if (saved === false) {
@@ -149,6 +127,7 @@ export async function createShopPurchase(
             return order;
         },
 
+        // Mark the order pending after the Orbs deduction succeeds.
         async (createdOrder) => {
             const pendingOrder = {
                 ...createdOrder,
@@ -163,11 +142,38 @@ export async function createShopPurchase(
             }
 
             return pendingOrder;
+        },
+
+        // Check for an existing order inside the user's purchase queue.
+        async () => {
+            const existing = unwrapData(
+                await client.db.get(key, null)
+            );
+
+            if (!existing) {
+                return null;
+            }
+
+            if (
+                existing.userId !== userId ||
+                existing.itemId !== item.id ||
+                existing.guildId !== guildId
+            ) {
+                throw new Error(
+                    'Purchase confirmation ID conflict.'
+                );
+            }
+
+            return existing;
         }
     );
 }
 
-export async function getShopPurchase(client, guildId, purchaseId) {
+export async function getShopPurchase(
+    client,
+    guildId,
+    purchaseId
+) {
     requirePersistentDatabase(client);
 
     const result = await client.db.get(
@@ -178,7 +184,11 @@ export async function getShopPurchase(client, guildId, purchaseId) {
     return unwrapData(result);
 }
 
-export async function getShopPurchases(client, guildId, filters = {}) {
+export async function getShopPurchases(
+    client,
+    guildId,
+    filters = {}
+) {
     requirePersistentDatabase(client);
 
     const prefix = SHOP_ORDER_PREFIX(guildId);
@@ -191,7 +201,10 @@ export async function getShopPurchases(client, guildId, filters = {}) {
     const orders = [];
 
     for (const key of keys) {
-        if (typeof key !== 'string' || !key.startsWith(prefix)) {
+        if (
+            typeof key !== 'string' ||
+            !key.startsWith(prefix)
+        ) {
             continue;
         }
 
@@ -200,11 +213,17 @@ export async function getShopPurchases(client, guildId, filters = {}) {
 
         if (!order) continue;
 
-        if (filters.userId && order.userId !== filters.userId) {
+        if (
+            filters.userId &&
+            order.userId !== filters.userId
+        ) {
             continue;
         }
 
-        if (filters.status && order.status !== filters.status) {
+        if (
+            filters.status &&
+            order.status !== filters.status
+        ) {
             continue;
         }
 
@@ -225,7 +244,10 @@ export async function updateShopPurchase(
     requirePersistentDatabase(client);
 
     const key = getOrderKey(guildId, purchaseId);
-    const existing = unwrapData(await client.db.get(key, null));
+
+    const existing = unwrapData(
+        await client.db.get(key, null)
+    );
 
     if (!existing) {
         throw new Error('Shop purchase not found.');
