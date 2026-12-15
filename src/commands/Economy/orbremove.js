@@ -59,7 +59,7 @@ async function handleRemoveOrbs(interaction, client) {
 
 export default {
     data: new SlashCommandBuilder()
-        .setName('orbremove')
+        .setName('cremove')
         .setDescription('Remove Orbs from a server member')
         .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
         .addUserOption(option =>
@@ -78,9 +78,9 @@ export default {
 
     execute: withErrorHandling(async (interaction, config, client) => {
         await handleRemoveOrbs(interaction, client);
-    }, { command: 'orbremove' }),
+    }, { command: 'cremove' }),
 
     prefixExecute: withErrorHandling(async (interaction, config, client) => {
         await handleRemoveOrbs(interaction, client);
-    }, { command: 'orbremove' })
+    }, { command: 'cremove' })
 };
