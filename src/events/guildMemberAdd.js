@@ -32,6 +32,75 @@ const DEFAULT_WELCOME_CHANNEL_ID = '1580451047086751877';
 const DEFAULT_WELCOME_MESSAGE =
     '𓂃 ࣪⋆:love_letter:₊˚ ༘   welcome   to   ノ  **cure**  <a:0_winter_pxl2:1581844609175396502>\n\n<:emoji_225:1581856273022980256>  .°  ： {guild.count}   ◞   [guide](https://discord.com/channels/1565529813417205840/1565584141175619644) ◞ [help](https://discord.com/channels/1565529813417205840/1571390089525723146)\n\n> **invite**   your   friends   and   say   hi   to  **__us!__**';
 
+function isValidHttpUrl(value) {
+    try {
+        const url = new URL(value);
+        return ['http:', 'https:'].includes(url.protocol);
+    } catch {
+        return false;
+    }
+}
+
+function buildWelcomeEmbed(welcomeConfig, user, guild) {
+    const embedConfig = welcomeConfig?.welcomeEmbed || {};
+
+    const description = formatWelcomeMessage(
+        welcomeConfig?.welcomeMessage || DEFAULT_WELCOME_MESSAGE,
+        { user, guild }
+    );
+
+    const embed = new EmbedBuilder()
+        .setColor(embedConfig.color || '#ffffff')
+        .setDescription(description);
+
+    if (embedConfig.title) {
+        embed.setTitle(
+            formatWelcomeMessage(embedConfig.title, { user, guild })
+        );
+    }
+
+    if (embedConfig.footer) {
+        const footer = {
+            text: formatWelcomeMessage(
+                embedConfig.footer,
+                { user, guild }
+            ),
+        };
+
+        if (
+            embedConfig.footerIcon &&
+            isValidHttpUrl(embedConfig.footerIcon)
+        ) {
+            footer.iconURL = embedConfig.footerIcon;
+        }
+
+        embed.setFooter(footer);
+    }
+
+    if (
+        embedConfig.thumbnailUrl &&
+        isValidHttpUrl(embedConfig.thumbnailUrl)
+    ) {
+        embed.setThumbnail(embedConfig.thumbnailUrl);
+    } else if (embedConfig.thumbnail !== false) {
+        embed.setThumbnail(
+            user.displayAvatarURL({
+                extension: 'png',
+                size: 256,
+            })
+        );
+    }
+
+    if (
+        welcomeConfig?.welcomeImage &&
+        isValidHttpUrl(welcomeConfig.welcomeImage)
+    ) {
+        embed.setImage(welcomeConfig.welcomeImage);
+    }
+
+    return embed;
+}
+
 export default {
     name: Events.GuildMemberAdd,
     once: false,
@@ -85,73 +154,29 @@ export default {
                             `Bot is missing permissions in welcome channel ${welcomeChannelId}.`
                         );
                     } else {
-                        const embedConfig =
-                            welcomeConfig?.welcomeEmbed || {};
-
-                        const description = formatWelcomeMessage(
-                            welcomeConfig?.welcomeMessage ||
-                                DEFAULT_WELCOME_MESSAGE,
-                            {
-                                user,
-                                guild,
-                            }
+                        const embed = buildWelcomeEmbed(
+                            welcomeConfig,
+                            user,
+                            guild
                         );
 
-                        const embed = new EmbedBuilder()
-                            .setColor(
-                                embedConfig.color || '#ffffff'
-                            )
-                            .setDescription(description);
-
-                        // Optional embed title.
-                        if (embedConfig.title) {
-                            embed.setTitle(
-                                formatWelcomeMessage(
-                                    embedConfig.title,
-                                    { user, guild }
-                                )
-                            );
-                        }
-
-                        // Optional footer.
-                        if (embedConfig.footer) {
-                            embed.setFooter({
-                                text: formatWelcomeMessage(
-                                    embedConfig.footer,
-                                    { user, guild }
-                                ),
-                            });
-                        }
-
-                        // Member avatar thumbnail.
-                        if (embedConfig.thumbnail !== false) {
-                            embed.setThumbnail(
-                                user.displayAvatarURL({
-                                    extension: 'png',
-                                    size: 256,
-                                })
-                            );
-                        }
-
-                        // Optional large welcome image.
-                        if (welcomeConfig?.welcomeImage) {
-                            embed.setImage(
-                                welcomeConfig.welcomeImage
-                            );
-                        }
-
-                        // Before the new wizard is used, preserve
-                        // the previous behavior of pinging the member.
-                        // After setup, use the saved ping preference.
                         const shouldPing =
                             welcomeConfig?.welcomeSetupComplete === true
                                 ? welcomeConfig.welcomePing === true
                                 : true;
 
+                        const messageContent =
+                            welcomeConfig?.welcomeContent
+                                ? formatWelcomeMessage(
+                                    welcomeConfig.welcomeContent,
+                                    { user, guild }
+                                )
+                                : null;
+
                         const welcomeMessage = await channel.send({
-                            content: shouldPing
-                                ? user.toString()
-                                : undefined,
+                            content: messageContent || (
+                                shouldPing ? user.toString() : undefined
+                            ),
 
                             embeds: [embed],
 
@@ -160,7 +185,6 @@ export default {
                             },
                         });
 
-                        // Open the 10-second Orbs reward window.
                         openWelcomeRewardWindow(
                             guild.id,
                             user.id,
