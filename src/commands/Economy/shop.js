@@ -20,8 +20,6 @@ const SHOP_COLOR = 0x4B0000;
 const SHOP_EMOJI = '<:curecoin:1581362944124387451>';
 const SHOP_LOG_CHANNEL_ID = '1582315439600701520';
 
-// Prevents repeated clicks from processing the same confirmation
-// while the first request is still running.
 const activePurchases = new Set();
 
 const shopCommand = {
@@ -53,25 +51,28 @@ async function showShop(interaction) {
             interaction.user.id
         );
 
-        const balance = balanceData.balance ?? 0;
         const items = getShopCatalog();
 
         const embed = new EmbedBuilder()
             .setColor(SHOP_COLOR)
             .setTitle('**cure shop**')
             .setDescription(
-                `**your cherries**: ${balance} ${SHOP_EMOJI}\n\n` +
+                `**your cherries**: ${balanceData.balance} ${SHOP_EMOJI}\n\n` +
                 `__use your ${SHOP_EMOJI} to redeem prizes!__`
             )
             .addFields(
                 {
                     name: '\u200b',
-                    value: items.map((item) => `**${item.name}**`).join('\n'),
+                    value: items
+                        .map((item) => `**${item.name}**`)
+                        .join('\n'),
                     inline: true,
                 },
                 {
                     name: '\u200b',
-                    value: items.map((item) => `__${item.price.toLocaleString()}__`).join('\n'),
+                    value: items
+                        .map((item) => `__${item.price.toLocaleString()}__`)
+                        .join('\n'),
                     inline: true,
                 },
                 {
@@ -117,6 +118,219 @@ async function showShop(interaction) {
         }
 
         return interaction.reply(payload);
+    }
+}
+
+async function notifyShopStaff(interaction, item, result) {
+    try {
+        const logChannel = await interaction.client.channels.fetch(
+            SHOP_LOG_CHANNEL_ID
+        );
+
+        if (!logChannel?.isTextBased()) {
+            throw new Error('Shop log channel is unavailable.');
+        }
+
+        const orderEmbed = new EmbedBuilder()
+            .setColor(SHOP_COLOR)
+            .setTitle(
+                result.needsReview
+                    ? '⚠️ shop purchase needs review'
+                    : 'new shop purchase'
+            )
+            .addFields(
+                {
+                    name: 'customer',
+                    value: `<@${interaction.user.id}>`,
+                    inline: true,
+                },
+                {
+                    name: 'item',
+                    value: item.name,
+                    inline: true,
+                },
+                {
+                    name: 'price',
+                    value: `${item.price.toLocaleString()} ${SHOP_EMOJI}`,
+                    inline: true,
+                },
+                {
+                    name: 'order ID',
+                    value: result.order?.id || 'Unavailable',
+                    inline: false,
+                },
+                {
+                    name: 'status',
+                    value: result.status || 'processing',
+                    inline: true,
+                }
+            )
+            .setTimestamp();
+
+        await logChannel.send({
+            embeds: [orderEmbed],
+            allowedMentions: {
+                parse: [],
+            },
+        });
+
+        return true;
+    } catch (error) {
+        logger.error('Could not send shop purchase notification:', error);
+        return false;
+    }
+}
+
+async function handlePurchaseConfirmation(interaction, ownerId, itemId) {
+    const item = getShopItem(itemId);
+
+    if (!item) {
+        await interaction.reply({
+            content: 'That shop item could not be found.',
+            ephemeral: true,
+        });
+
+        return;
+    }
+
+    if (!interaction.guildId) {
+        await interaction.reply({
+            content: 'Purchases can only be made inside a server.',
+            ephemeral: true,
+        });
+
+        return;
+    }
+
+    const purchaseKey = `${interaction.guildId}:${ownerId}:${itemId}`;
+
+    if (activePurchases.has(purchaseKey)) {
+        await interaction.reply({
+            content: 'Your purchase is already being processed. Please wait.',
+            ephemeral: true,
+        });
+
+        return;
+    }
+
+    activePurchases.add(purchaseKey);
+
+    const disabledRow = new ActionRowBuilder().addComponents(
+        new ButtonBuilder()
+            .setCustomId(`shop:confirm:${ownerId}:${itemId}`)
+            .setLabel('processing...')
+            .setStyle(ButtonStyle.Success)
+            .setDisabled(true),
+        new ButtonBuilder()
+            .setCustomId(`shop:cancel:${ownerId}`)
+            .setLabel('cancel')
+            .setStyle(ButtonStyle.Secondary)
+            .setDisabled(true)
+    );
+
+    try {
+        await interaction.update({
+            components: [disabledRow],
+        });
+
+        const result = await createShopPurchase(
+            interaction.client,
+            interaction.guildId,
+            interaction.user.id,
+            item.id,
+            interaction.user.username
+        );
+
+        if (!result.success && result.reason === 'insufficient_balance') {
+            await interaction.editReply({
+                content:
+                    `You don't have enough cherries for **${item.name}**.\n` +
+                    `You need ${item.price.toLocaleString()} ${SHOP_EMOJI}, ` +
+                    `but you only have ${result.balance.toLocaleString()} ${SHOP_EMOJI}.`,
+                embeds: [],
+                components: [],
+            });
+
+            return;
+        }
+
+        if (!result.success && result.reason === 'needs_review') {
+            const reviewResult = {
+                ...result,
+                status: 'processing',
+                needsReview: true,
+            };
+
+            await notifyShopStaff(interaction, item, reviewResult);
+
+            await interaction.editReply({
+                content:
+                    'Your purchase encountered a payment verification issue. ' +
+                    'Please contact an admin before trying again.',
+                embeds: [],
+                components: [],
+            });
+
+            return;
+        }
+
+        if (!result.success) {
+            await interaction.editReply({
+                content:
+                    'Your purchase could not be confirmed. Please contact an admin before trying again.',
+                embeds: [],
+                components: [],
+            });
+
+            return;
+        }
+
+        const notificationSent = await notifyShopStaff(
+            interaction,
+            item,
+            result
+        );
+
+        let confirmation;
+
+        if (result.needsReview) {
+            confirmation =
+                'Your payment was recorded, but your order needs staff review. ' +
+                'Please contact an admin if you need assistance.';
+        } else {
+            confirmation =
+                `Purchase successful! **${item.name}** has been ordered.\n` +
+                'Please wait for an admin to contact you.';
+        }
+
+        if (!notificationSent) {
+            confirmation +=
+                '\n\nYour order was saved, but staff could not be notified automatically. ' +
+                'Please contact an admin.';
+        }
+
+        await interaction.editReply({
+            content: confirmation,
+            embeds: [],
+            components: [],
+        });
+    } catch (error) {
+        logger.error('Shop purchase error:', error);
+
+        await interaction.editReply({
+            content:
+                'Something went wrong processing your purchase. ' +
+                'Please contact an admin before trying again.',
+            embeds: [],
+            components: [],
+        }).catch((replyError) => {
+            logger.error(
+                'Could not update shop purchase response:',
+                replyError
+            );
+        });
+    } finally {
+        activePurchases.delete(purchaseKey);
     }
 }
 
@@ -192,168 +406,13 @@ export async function handleShopComponentInteraction(interaction) {
     }
 
     if (action === 'confirm' && interaction.isButton()) {
-        const itemId = parts[3];
-        const item = getShopItem(itemId);
-
-        if (!item) {
-            await interaction.reply({
-                content: 'That shop item could not be found.',
-                ephemeral: true,
-            });
-
-            return true;
-        }
-
-        const purchaseKey = `${interaction.guildId}:${ownerId}:${itemId}`;
-
-        if (activePurchases.has(purchaseKey)) {
-            await interaction.reply({
-                content: 'Your purchase is already being processed. Please wait.',
-                ephemeral: true,
-            });
-
-            return true;
-        }
-
-        activePurchases.add(purchaseKey);
-
-        // Acknowledge and disable the confirmation buttons immediately.
-        const disabledRow = new ActionRowBuilder().addComponents(
-            new ButtonBuilder()
-                .setCustomId(`shop:confirm:${ownerId}:${item.id}`)
-                .setLabel('processing...')
-                .setStyle(ButtonStyle.Success)
-                .setDisabled(true),
-            new ButtonBuilder()
-                .setCustomId(`shop:cancel:${ownerId}`)
-                .setLabel('cancel')
-                .setStyle(ButtonStyle.Secondary)
-                .setDisabled(true)
+        await handlePurchaseConfirmation(
+            interaction,
+            ownerId,
+            parts[3]
         );
 
-        try {
-            await interaction.update({
-                components: [disabledRow],
-            });
-
-            const result = await createShopPurchase(
-                interaction.client,
-                interaction.guildId,
-                interaction.user.id,
-                item.id,
-                interaction.user.username
-            );
-
-            if (!result.success) {
-                await interaction.editReply({
-                    content:
-                        `You don't have enough cherries for **${item.name}**.\n` +
-                        `You need ${result.required.toLocaleString()} ${SHOP_EMOJI}, ` +
-                        `but you only have ${result.balance.toLocaleString()} ${SHOP_EMOJI}.`,
-                    embeds: [],
-                    components: [],
-                });
-
-                return true;
-            }
-
-            let notificationSent = false;
-
-            try {
-                const logChannel = await interaction.client.channels.fetch(
-                    SHOP_LOG_CHANNEL_ID
-                );
-
-                if (!logChannel?.isTextBased()) {
-                    throw new Error('Shop log channel is unavailable.');
-                }
-
-                const orderEmbed = new EmbedBuilder()
-                    .setColor(SHOP_COLOR)
-                    .setTitle('new shop purchase')
-                    .addFields(
-                        {
-                            name: 'customer',
-                            value: `<@${interaction.user.id}>`,
-                            inline: true,
-                        },
-                        {
-                            name: 'item',
-                            value: item.name,
-                            inline: true,
-                        },
-                        {
-                            name: 'price',
-                            value: `${item.price.toLocaleString()} ${SHOP_EMOJI}`,
-                            inline: true,
-                        },
-                        {
-                            name: 'order ID',
-                            value: result.order.id,
-                            inline: false,
-                        },
-                        {
-                            name: 'status',
-                            value: result.status,
-                            inline: true,
-                        }
-                    )
-                    .setTimestamp();
-
-                await logChannel.send({
-                    embeds: [orderEmbed],
-                    allowedMentions: {
-                        parse: [],
-                    },
-                });
-
-                notificationSent = true;
-            } catch (error) {
-                logger.error('Could not send shop purchase notification:', error);
-            }
-
-            let confirmation;
-
-            if (result.needsReview) {
-                confirmation =
-                    'Your payment was recorded, but your order needs staff review. ' +
-                    'Please contact an admin if you need assistance.';
-            } else {
-                confirmation =
-                    `Purchase successful! **${item.name}** has been ordered.\n` +
-                    'Please wait for an admin to contact you.';
-            }
-
-            if (!notificationSent) {
-                confirmation +=
-                    '\n\nYour order was saved, but staff could not be notified automatically. ' +
-                    'Please contact an admin.';
-            }
-
-            await interaction.editReply({
-                content: confirmation,
-                embeds: [],
-                components: [],
-            });
-
-            return true;
-        } catch (error) {
-            logger.error('Shop purchase error:', error);
-
-            await interaction.editReply({
-                content:
-                    'Something went wrong processing your purchase. ' +
-                    'Please contact an admin before trying again.',
-                embeds: [],
-                components: [],
-            }).catch((replyError) => {
-                logger.error('Could not update shop purchase response:', replyError);
-            });
-
-            return true;
-        } finally {
-            activePurchases.delete(purchaseKey);
-        }
+        return true;
     }
 
     return true;
