@@ -16,6 +16,7 @@ const ENABLED_COMMANDS = new Set([
     'testwelcome',
     'help',
     'shop',
+    'corder',
 ]);
 
 // Recursively find command files.
