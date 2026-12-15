@@ -56,10 +56,40 @@ function buildWelcomeEmbed(cfg, guild, user) {
         );
     }
 
-    embed.setFooter({
-    text: embedConfig.footer.trim(),
-    iconURL: embedConfig.footerIcon.trim(),
-});
+    const footerText = embedConfig.footer?.trim() || '';
+    const footerIcon = embedConfig.footerIcon?.trim() || '';
+
+    if (footerText || footerIcon) {
+        embed.setFooter({
+            text: footerText || '\u200B',
+            ...(footerIcon && isValidHttpUrl(footerIcon)
+                ? { iconURL: footerIcon }
+                : {}),
+        });
+    }
+
+    if (embedConfig.thumbnail !== false) {
+        if (
+            embedConfig.thumbnailUrl &&
+            isValidHttpUrl(embedConfig.thumbnailUrl)
+        ) {
+            embed.setThumbnail(embedConfig.thumbnailUrl);
+        } else {
+            embed.setThumbnail(
+                user.displayAvatarURL({
+                    extension: 'png',
+                    size: 256,
+                }),
+            );
+        }
+    }
+
+    if (cfg.welcomeImage && isValidHttpUrl(cfg.welcomeImage)) {
+        embed.setImage(cfg.welcomeImage);
+    }
+
+    return embed;
+}
 
     console.log('[FOOTER BUILDER CHECK]', {
     footer: embed.footer,
