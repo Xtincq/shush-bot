@@ -26,7 +26,7 @@ import { logger } from '../../utils/logger.js';
 const SHOP_COLOR = 0x4B0000;
 
 const CHERRY = '<:cherry:1583780998292963378>';
-const SPARKLES1 = '<:sparkles1:1583781195412410419>';
+const SPARKLES1 = '<a:sparkles1:1583781195412410419>';
 const WHITE_HEART = '<:whiteheart:1583781044338040933>';
 const SHOP_EMOJI = '<:curecoin:1583781818950221895>';
 const WHITE_DOT = '<:whitedot:1583781793146994840>';
