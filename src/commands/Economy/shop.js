@@ -18,7 +18,13 @@ import {
 import { logger } from '../../utils/logger.js';
 
 const SHOP_COLOR = 0x4B0000;
-const SHOP_EMOJI = '<:curecoin:1582325642995957770>';
+
+const CHERRY = '<:cherry:1583780998292963378>';
+const SPARKLE = '<:sparkle:1583781195412410419>';
+const WHITE_HEART = '<:whiteheart:1583781044338040933>';
+const SHOP_EMOJI = '<:curecoin:1583781818950221895>';
+const WHITE_DOT = '<:whitedot:1583781793146994840>';
+
 const SHOP_LOG_CHANNEL_ID = '1582315439600701520';
 
 const activePurchases = new Set();
@@ -56,36 +62,36 @@ async function showShop(interaction) {
 
         const embed = new EmbedBuilder()
             .setColor(SHOP_COLOR)
-            .setTitle('**cure shop**')
+            .setTitle(`${CHERRY} cure shop ${SPARKLE}`)
             .setDescription(
-                `**your cherries**: ${balanceData.balance} ${SHOP_EMOJI}\n\n` +
+                `${WHITE_HEART} **your cherries:** ${balanceData.balance} ${SHOP_EMOJI}\n\n` +
                 `__use your ${SHOP_EMOJI} to redeem prizes!__`
             )
             .addFields(
                 {
                     name: '\u200b',
                     value: items
-                        .map((item) => `**${item.name}**`)
+                        .map((item) => `${WHITE_HEART} **${item.name}**`)
                         .join('\n'),
                     inline: true,
                 },
                 {
                     name: '\u200b',
                     value: items
-                        .map((item) => `__${item.price}__`)
+                        .map((item) => `${WHITE_DOT} __${item.price}__ ${SHOP_EMOJI}`)
                         .join('\n'),
                     inline: true,
                 },
                 {
                     name: '\u200b',
                     value:
-                        'please __wait for an admin to contact you__ after buying.\n\n' +
-                        '__create a ticket__ if you haven\'t been contacted after a week',
+                        `${WHITE_DOT} please wait for an admin to contact you after buying.\n\n` +
+                        `${WHITE_DOT} create a ticket if you haven't been contacted after a week.`,
                     inline: false,
                 }
             )
             .setFooter({
-                text: '◞ shop ◞ /cures',
+                text: 'please create a ticket after purchasing an item or if you have any questions • /cures',
             });
 
         const selectMenu = new StringSelectMenuBuilder()
@@ -409,14 +415,14 @@ export async function handleShopComponentInteraction(interaction) {
 
         const embed = new EmbedBuilder()
             .setColor(SHOP_COLOR)
-            .setTitle('confirm your purchase')
+            .setTitle(`${WHITE_HEART} confirm your purchase`)
             .setDescription(
                 `You selected **${item.name}**.\n\n` +
                 `**Price:** ${item.price} ${SHOP_EMOJI}\n\n` +
                 'Would you like to confirm this purchase?'
             )
             .setFooter({
-                text: '◞ shop ◞ /cures',
+                text: '◞ cure shop ◞ /cures',
             });
 
         const row = new ActionRowBuilder().addComponents(
