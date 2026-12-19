@@ -52,8 +52,8 @@ async function handleGiveOrbs(interaction, client) {
 
     await interaction.reply({
         content:
-            `Successfully gave **${result.awarded.toLocaleString()} Orbs** to ${targetUser}!\n` +
-            `Their new balance is **${result.balance.toLocaleString()} Orbs**.`,
+            `Successfully gave **${result.awarded.toLocaleString()} Cherries** to ${targetUser}!\n` +
+            `Their new balance is **${result.balance.toLocaleString()} Cherries**.`,
     });
 }
 
