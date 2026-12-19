@@ -77,7 +77,7 @@ async function showShop(interaction) {
 
         // Build the screenshot-inspired shop layout.
         const shopLines = [
-            `⠀ ⠀    　　　${CHERRY}   cure shop   ${SPARKLE}　⠀⠀⠀⠀⠀　  　  　`,
+            `⠀ ⠀    　　　${CHERRY}   cure shop   ${SPARKLES1}　⠀⠀⠀⠀⠀　  　  　`,
             '',
             `⠀⠀⠀your cherries: ${balanceData.balance} ${SHOP_EMOJI}`,
             `⠀⠀⠀use your ${SHOP_EMOJI} to redeem prizes!`,
