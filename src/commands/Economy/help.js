@@ -59,7 +59,7 @@ async function handleHelp(target) {
         .setDescription(
             description || '*No commands are currently available.*'
         )
-        .setThumbnail(client.user.displayAvatarURL());
+        .setThumbnail('https://cdn.discordapp.com/attachments/1574165910237872168/1582438157138530587/VideoToGif_GIF.gif?ex=6b275d20&is=6b260ba0&hm=56cd2b8f387f57556be4391c7ee588afdda95c91668cc1b79f034a05442d218b');
 
     if (isPrefix) {
         await target.reply({ embeds: [embed] });
