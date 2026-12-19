@@ -6,15 +6,15 @@ const SHOP_ORDER_PREFIX = (guildId) =>
     `guild:${guildId}:shop:purchase:`;
 
 export const SHOP_ITEMS = [
-    { id: 'pic_perms', name: 'pic perms', price: 100 },
+    { id: 'pic_perms', name: 'pic perms', price: 150 },
     { id: 'custom_role', name: 'custom role', price: 350 },
-    { id: 'decor', name: 'decor', price: 700 },
-    { id: 'bundle', name: 'bundle', price: 1000 },
-    { id: 'robux_1000', name: '1000 robux', price: 1200 },
-    { id: 'nitro_10', name: '$10 nitro', price: 1500 },
-    { id: 'gift_card_10', name: '$10 gift card', price: 1800 },
-    { id: 'gift_card_20', name: '$20 gift card', price: 3000 },
-    { id: 'gift_card_30', name: '$30 gift card', price: 4500 },
+    { id: 'decor', name: 'decor', price: 850 },
+    { id: 'bundle', name: 'bundle', price: 1500 },
+    { id: 'robux_1000', name: '1000 robux', price: 1700 },
+    { id: 'nitro_10', name: '$10 nitro', price: 1900 },
+    { id: 'gift_card_10', name: '$10 gift card', price: 1000 },
+    { id: 'gift_card_20', name: '$20 gift card', price: 2500 },
+    { id: 'gift_card_30', name: '$30 gift card', price: 5000 },
 ];
 
 function getOrderKey(guildId, purchaseId) {
