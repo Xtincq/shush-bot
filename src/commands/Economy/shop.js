@@ -9,13 +9,19 @@ import {
 } from 'discord.js';
 
 import { getOrbsData } from '../../services/orbsService.js';
+
 import {
     getShopCatalog,
     getShopItem,
     createShopPurchase,
     updateShopPurchase,
 } from '../../services/shopService.js';
+
 import { logger } from '../../utils/logger.js';
+
+// ==========================================
+// SHOP SETTINGS
+// ==========================================
 
 const SHOP_COLOR = 0x4B0000;
 
@@ -24,10 +30,15 @@ const SPARKLE = '<:sparkle:1583781195412410419>';
 const WHITE_HEART = '<:whiteheart:1583781044338040933>';
 const SHOP_EMOJI = '<:curecoin:1583781818950221895>';
 const WHITE_DOT = '<:whitedot:1583781793146994840>';
+const BLANK = '<:blank:1583782925176934571>';
 
 const SHOP_LOG_CHANNEL_ID = '1582315439600701520';
 
 const activePurchases = new Set();
+
+// ==========================================
+// SHOP COMMAND
+// ==========================================
 
 const shopCommand = {
     data: new SlashCommandBuilder()
@@ -42,6 +53,10 @@ const shopCommand = {
         await showShop(interaction);
     },
 };
+
+// ==========================================
+// DISPLAY SHOP
+// ==========================================
 
 async function showShop(interaction) {
     try {
@@ -60,40 +75,23 @@ async function showShop(interaction) {
 
         const items = getShopCatalog();
 
+        // Build the screenshot-inspired shop layout.
+        const shopLines = [
+            `⠀ ⠀    　　　${CHERRY}   cure shop   ${SPARKLE}　⠀⠀⠀⠀⠀　  　  　`,
+            '',
+            `⠀⠀⠀your cherries: ${balanceData.balance} ${SHOP_EMOJI}`,
+            `⠀⠀⠀use your ${SHOP_EMOJI} to redeem prizes!`,
+            '',
+            ...items.map((item) =>
+                `${BLANK}   　　 ${WHITE_HEART}     ${BLANK} ${WHITE_DOT}${BLANK} ${item.name.toLowerCase()}﹒${item.price}　੭`
+            ),
+        ];
+
         const embed = new EmbedBuilder()
             .setColor(SHOP_COLOR)
-            .setTitle(`${CHERRY} cure shop ${SPARKLE}`)
-            .setDescription(
-                `${WHITE_HEART} **your cherries:** ${balanceData.balance} ${SHOP_EMOJI}\n\n` +
-                `__use your ${SHOP_EMOJI} to redeem prizes!__`
-            )
-            .addFields(
-                {
-                    name: '\u200b',
-                    value: items
-                        .map((item) => `${WHITE_HEART} **${item.name}**`)
-                        .join('\n'),
-                    inline: true,
-                },
-                {
-                    name: '\u200b',
-                    value: items
-                        .map((item) => `${WHITE_DOT} __${item.price}__ ${SHOP_EMOJI}`)
-                        .join('\n'),
-                    inline: true,
-                },
-                {
-                    name: '\u200b',
-                    value:
-                        `${WHITE_DOT} please wait for an admin to contact you after buying.\n\n` +
-                        `${WHITE_DOT} create a ticket if you haven't been contacted after a week.`,
-                    inline: false,
-                }
-            )
-            .setFooter({
-                text: 'please create a ticket after purchasing an item or if you have any questions • /cures',
-            });
+            .setDescription(shopLines.join('\n'));
 
+        // Purchase dropdown.
         const selectMenu = new StringSelectMenuBuilder()
             .setCustomId(`shop:select:${interaction.user.id}`)
             .setPlaceholder('select an item to purchase')
@@ -112,6 +110,7 @@ async function showShop(interaction) {
             components: [row],
             ephemeral: true,
         });
+
     } catch (error) {
         logger.error('Shop command error:', error);
 
@@ -127,6 +126,10 @@ async function showShop(interaction) {
         return interaction.reply(payload);
     }
 }
+
+// ==========================================
+// NOTIFY STAFF ABOUT PURCHASE
+// ==========================================
 
 async function notifyShopStaff(interaction, item, result) {
     try {
@@ -194,11 +197,20 @@ async function notifyShopStaff(interaction, item, result) {
         }
 
         return true;
+
     } catch (error) {
-        logger.error('Could not send shop purchase notification:', error);
+        logger.error(
+            'Could not send shop purchase notification:',
+            error
+        );
+
         return false;
     }
 }
+
+// ==========================================
+// PROCESS PURCHASE CONFIRMATION
+// ==========================================
 
 async function handlePurchaseConfirmation(
     interaction,
@@ -213,6 +225,7 @@ async function handlePurchaseConfirmation(
             content: 'That shop item could not be found.',
             ephemeral: true,
         });
+
         return;
     }
 
@@ -221,24 +234,30 @@ async function handlePurchaseConfirmation(
             content: 'Purchases can only be made inside a server.',
             ephemeral: true,
         });
+
         return;
     }
 
     if (!/^\d{17,20}$/.test(purchaseToken || '')) {
         await interaction.reply({
-            content: 'This purchase confirmation is invalid. Please reopen the shop.',
+            content:
+                'This purchase confirmation is invalid. Please reopen the shop.',
             ephemeral: true,
         });
+
         return;
     }
 
-    const purchaseKey = `${interaction.guildId}:${ownerId}:${purchaseToken}`;
+    const purchaseKey =
+        `${interaction.guildId}:${ownerId}:${purchaseToken}`;
 
     if (activePurchases.has(purchaseKey)) {
         await interaction.reply({
-            content: 'Your purchase is already being processed. Please wait.',
+            content:
+                'Your purchase is already being processed. Please wait.',
             ephemeral: true,
         });
+
         return;
     }
 
@@ -252,6 +271,7 @@ async function handlePurchaseConfirmation(
             .setLabel('processing...')
             .setStyle(ButtonStyle.Success)
             .setDisabled(true),
+
         new ButtonBuilder()
             .setCustomId(`shop:cancel:${ownerId}`)
             .setLabel('cancel')
@@ -273,6 +293,7 @@ async function handlePurchaseConfirmation(
             purchaseToken
         );
 
+        // Duplicate purchase protection.
         if (result.duplicate) {
             if (result.status === 'pending') {
                 await interaction.editReply({
@@ -295,7 +316,11 @@ async function handlePurchaseConfirmation(
             return;
         }
 
-        if (!result.success && result.reason === 'insufficient_balance') {
+        // Insufficient balance.
+        if (
+            !result.success &&
+            result.reason === 'insufficient_balance'
+        ) {
             await interaction.editReply({
                 content:
                     `You don't have enough cherries for **${item.name}**.\n` +
@@ -304,10 +329,15 @@ async function handlePurchaseConfirmation(
                 embeds: [],
                 components: [],
             });
+
             return;
         }
 
-        if (!result.success && result.reason === 'needs_review') {
+        // Payment verification issue.
+        if (
+            !result.success &&
+            result.reason === 'needs_review'
+        ) {
             await notifyShopStaff(interaction, item, {
                 ...result,
                 status: 'processing',
@@ -321,9 +351,11 @@ async function handlePurchaseConfirmation(
                 embeds: [],
                 components: [],
             });
+
             return;
         }
 
+        // General purchase failure.
         if (!result.success) {
             await interaction.editReply({
                 content:
@@ -331,9 +363,11 @@ async function handlePurchaseConfirmation(
                 embeds: [],
                 components: [],
             });
+
             return;
         }
 
+        // Notify staff.
         const notificationSent = await notifyShopStaff(
             interaction,
             item,
@@ -363,6 +397,7 @@ async function handlePurchaseConfirmation(
             embeds: [],
             components: [],
         });
+
     } catch (error) {
         logger.error('Shop purchase error:', error);
 
@@ -378,10 +413,15 @@ async function handlePurchaseConfirmation(
                 replyError
             );
         });
+
     } finally {
         activePurchases.delete(purchaseKey);
     }
 }
+
+// ==========================================
+// SHOP BUTTONS AND SELECT MENU
+// ==========================================
 
 export async function handleShopComponentInteraction(interaction) {
     if (!interaction.customId?.startsWith('shop:')) {
@@ -389,18 +429,29 @@ export async function handleShopComponentInteraction(interaction) {
     }
 
     const parts = interaction.customId.split(':');
+
     const action = parts[1];
     const ownerId = parts[2];
 
+    // Only the person who opened the shop can use it.
     if (interaction.user.id !== ownerId) {
         await interaction.reply({
-            content: 'This shop interaction belongs to someone else.',
+            content:
+                'This shop interaction belongs to someone else.',
             ephemeral: true,
         });
+
         return true;
     }
 
-    if (action === 'select' && interaction.isStringSelectMenu()) {
+    // ======================================
+    // ITEM SELECTION
+    // ======================================
+
+    if (
+        action === 'select' &&
+        interaction.isStringSelectMenu()
+    ) {
         const item = getShopItem(interaction.values[0]);
 
         if (!item) {
@@ -408,6 +459,7 @@ export async function handleShopComponentInteraction(interaction) {
                 content: 'That shop item could not be found.',
                 ephemeral: true,
             });
+
             return true;
         }
 
@@ -415,8 +467,8 @@ export async function handleShopComponentInteraction(interaction) {
 
         const embed = new EmbedBuilder()
             .setColor(SHOP_COLOR)
-            .setTitle(`${WHITE_HEART} confirm your purchase`)
             .setDescription(
+                `${WHITE_HEART} **confirm your purchase**\n\n` +
                 `You selected **${item.name}**.\n\n` +
                 `**Price:** ${item.price} ${SHOP_EMOJI}\n\n` +
                 'Would you like to confirm this purchase?'
@@ -432,6 +484,7 @@ export async function handleShopComponentInteraction(interaction) {
                 )
                 .setLabel('confirm purchase')
                 .setStyle(ButtonStyle.Success),
+
             new ButtonBuilder()
                 .setCustomId(`shop:cancel:${ownerId}`)
                 .setLabel('cancel')
@@ -446,16 +499,31 @@ export async function handleShopComponentInteraction(interaction) {
         return true;
     }
 
-    if (action === 'cancel' && interaction.isButton()) {
+    // ======================================
+    // CANCEL PURCHASE
+    // ======================================
+
+    if (
+        action === 'cancel' &&
+        interaction.isButton()
+    ) {
         await interaction.update({
             content: 'Purchase cancelled.',
             embeds: [],
             components: [],
         });
+
         return true;
     }
 
-    if (action === 'confirm' && interaction.isButton()) {
+    // ======================================
+    // CONFIRM PURCHASE
+    // ======================================
+
+    if (
+        action === 'confirm' &&
+        interaction.isButton()
+    ) {
         await handlePurchaseConfirmation(
             interaction,
             ownerId,
