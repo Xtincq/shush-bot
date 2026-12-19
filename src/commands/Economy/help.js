@@ -48,7 +48,7 @@ async function handleHelp(target) {
 
     const description = commands.map(command => {
         return [
-            `◦  \`/${command.name}\`  \`,${command.name}\``,
+            `<:circle:1583779394139324516>  \`/${command.name}\`  \`,${command.name}\``,
             `*${command.description}*`,
         ].join('\n');
     }).join('\n\n');
