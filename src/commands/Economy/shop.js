@@ -166,7 +166,7 @@ async function notifyShopStaff(interaction, item, result) {
                 },
                 {
                     name: 'order ID',
-                    value: result.order?.id || 'Unavailable',
+                    value: `\`${result.order?.id || 'Unavailable'}\``,
                     inline: false,
                 },
                 {
