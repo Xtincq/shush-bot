@@ -52,8 +52,8 @@ async function handleRemoveOrbs(interaction, client) {
 
     await interaction.reply({
         content:
-            `Removed **${result.removed.toLocaleString()} Orbs** from ${targetUser}.\n` +
-            `Their new balance is **${result.balance.toLocaleString()} Orbs**.`,
+            `Removed **${result.removed.toLocaleString()} Cherries** from ${targetUser}.\n` +
+            `Their new balance is **${result.balance.toLocaleString()} Cherries**.`,
     });
 }
 
