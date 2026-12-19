@@ -1,78 +1,82 @@
 
 import {
     SlashCommandBuilder,
+    EmbedBuilder,
     PermissionFlagsBits,
-    EmbedBuilder
 } from 'discord.js';
 
-import { withErrorHandling } from '../../utils/errorHandler.js';
+function isAdminOnly(commandData) {
+    const permissions = commandData.default_member_permissions;
 
-async function handleHelp(interaction, client) {
-    const isAdmin = interaction.memberPermissions?.has(
-        PermissionFlagsBits.Administrator
-    ) ?? false;
+    if (!permissions) return false;
 
-    const isSlash = typeof interaction.isChatInputCommand === 'function' &&
-        interaction.isChatInputCommand();
+    return (
+        (BigInt(permissions) & PermissionFlagsBits.Administrator) !== 0n
+    );
+}
 
+async function handleHelp(client, target, isAdmin) {
     const commands = [...client.commands.values()]
-        .filter(command => command.data && command.data.name !== 'help')
-        .map(command => {
-            const data = command.data.toJSON();
-
-            return {
-                name: data.name,
-                description: data.description,
-                adminOnly:
-                    data.default_member_permissions !== null &&
-                    data.default_member_permissions !== undefined &&
-                    (
-                        BigInt(data.default_member_permissions) &
-                        PermissionFlagsBits.Administrator
-                    ) === PermissionFlagsBits.Administrator,
-                supportsPrefix: typeof command.prefixExecute === 'function'
-            };
-        })
-        .filter(command =>
-            (isAdmin || !command.adminOnly) &&
-            (isSlash || command.supportsPrefix)
-        )
+        .filter(command => command.data && command.prefixExecute)
+        .map(command => ({
+            name: command.data.toJSON().name,
+            description:
+                command.data.toJSON().description || 'No description available.',
+            adminOnly: isAdminOnly(command.data.toJSON()),
+        }))
+        .filter(command => isAdmin || !command.adminOnly)
         .sort((a, b) => a.name.localeCompare(b.name));
 
-    const prefix = ',';
-
-    const description = commands.length
-        ? commands.map(command =>
-            `**${isSlash ? '/' : prefix}${command.name}**\n${command.description}`
-        ).join('\n\n')
-        : 'No commands are currently available to you.';
+    const description = commands.map(command => {
+        return [
+            `◦  \`/${command.name}\`  \`,${command.name}\``,
+            `*${command.description}*`,
+        ].join('\n');
+    }).join('\n\n');
 
     const embed = new EmbedBuilder()
-        .setColor('#ffffff')
-        .setTitle('Available Commands')
-        .setDescription(description)
-        .setFooter({
-            text: isSlash
-                ? 'Use /command to run a command.'
-                : 'Use ,command to run a command.'
-        });
+        .setColor('#8B0000')
+        .setTitle('commands')
+        .setDescription(
+            description || '*No commands are currently available.*'
+        );
 
-    await interaction.reply({
-        embeds: [embed],
-        ephemeral: true
-    });
+    if (client.user) {
+        embed.setThumbnail(client.user.displayAvatarURL());
+    }
+
+    if (target.isChatInputCommand) {
+        await target.reply({
+            embeds: [embed],
+            ephemeral: true,
+        });
+    } else {
+        await target.reply({
+            embeds: [embed],
+        });
+    }
 }
 
 export default {
     data: new SlashCommandBuilder()
         .setName('help')
-        .setDescription('View the available bot commands'),
+        .setDescription('View the available bot commands.'),
 
-    execute: withErrorHandling(async (interaction, config, client) => {
-        await handleHelp(interaction, client);
-    }, { command: 'help' }),
+    category: 'General',
 
-    prefixExecute: withErrorHandling(async (interaction, config, client) => {
-        await handleHelp(interaction, client);
-    }, { command: 'help' })
+    async execute(interaction, client) {
+        const isAdmin = interaction.memberPermissions?.has(
+            PermissionFlagsBits.Administrator
+        ) ?? false;
+
+        await handleHelp(client, interaction, isAdmin);
+    },
+
+    async prefixExecute(message, client) {
+        const isAdmin = message.member?.permissions.has(
+            PermissionFlagsBits.Administrator
+        ) ?? false;
+
+        await handleHelp(client, message, isAdmin);
+    },
 };
