@@ -5,25 +5,35 @@ import {
     PermissionFlagsBits,
 } from 'discord.js';
 
-function isAdminOnly(commandData) {
-    const permissions = commandData.default_member_permissions;
+async function handleHelp(target) {
+    const client = target.client;
 
-    if (!permissions) return false;
+    const isPrefix = typeof target.isChatInputCommand !== 'function';
 
-    return (
-        (BigInt(permissions) & PermissionFlagsBits.Administrator) !== 0n
-    );
-}
+    const isAdmin = isPrefix
+        ? target.member?.permissions.has(PermissionFlagsBits.Administrator) ?? false
+        : target.memberPermissions?.has(PermissionFlagsBits.Administrator) ?? false;
 
-async function handleHelp(client, target, isAdmin) {
     const commands = [...client.commands.values()]
-        .filter(command => command.data && command.prefixExecute)
-        .map(command => ({
-            name: command.data.toJSON().name,
-            description:
-                command.data.toJSON().description || 'No description available.',
-            adminOnly: isAdminOnly(command.data.toJSON()),
-        }))
+        .filter(command => command.data)
+        .filter(command => isPrefix
+            ? typeof command.prefixExecute === 'function'
+            : true
+        )
+        .map(command => {
+            const data = command.data.toJSON();
+
+            return {
+                name: data.name,
+                description: data.description || 'No description available.',
+                adminOnly: data.default_member_permissions
+                    ? (
+                        BigInt(data.default_member_permissions) &
+                        PermissionFlagsBits.Administrator
+                    ) !== 0n
+                    : false,
+            };
+        })
         .filter(command => isAdmin || !command.adminOnly)
         .sort((a, b) => a.name.localeCompare(b.name));
 
@@ -39,20 +49,15 @@ async function handleHelp(client, target, isAdmin) {
         .setTitle('commands')
         .setDescription(
             description || '*No commands are currently available.*'
-        );
+        )
+        .setThumbnail(client.user.displayAvatarURL());
 
-    if (client.user) {
-        embed.setThumbnail(client.user.displayAvatarURL());
-    }
-
-    if (target.isChatInputCommand) {
-        await target.reply({
-            embeds: [embed],
-            ephemeral: true,
-        });
+    if (isPrefix) {
+        await target.reply({ embeds: [embed] });
     } else {
         await target.reply({
             embeds: [embed],
+            ephemeral: true,
         });
     }
 }
@@ -60,23 +65,15 @@ async function handleHelp(client, target, isAdmin) {
 export default {
     data: new SlashCommandBuilder()
         .setName('help')
-        .setDescription('View the available bot commands.'),
+        .setDescription('View available bot commands.'),
 
     category: 'General',
 
-    async execute(interaction, client) {
-        const isAdmin = interaction.memberPermissions?.has(
-            PermissionFlagsBits.Administrator
-        ) ?? false;
-
-        await handleHelp(client, interaction, isAdmin);
+    async execute(interaction) {
+        await handleHelp(interaction);
     },
 
-    async prefixExecute(message, client) {
-        const isAdmin = message.member?.permissions.has(
-            PermissionFlagsBits.Administrator
-        ) ?? false;
-
-        await handleHelp(client, message, isAdmin);
+    async prefixExecute(message) {
+        await handleHelp(message);
     },
 };
