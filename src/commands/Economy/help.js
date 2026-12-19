@@ -5,6 +5,14 @@ import {
     PermissionFlagsBits,
 } from 'discord.js';
 
+const HIDDEN_COMMANDS = new Set([
+    'suyu',
+    'evvy',
+    'orange',
+    'christina',
+    'help',
+]);
+
 async function handleHelp(target) {
     const client = target.client;
 
@@ -16,6 +24,7 @@ async function handleHelp(target) {
 
     const commands = [...client.commands.values()]
         .filter(command => command.data)
+        .filter(command => !HIDDEN_COMMANDS.has(command.data.toJSON().name))
         .filter(command => isPrefix
             ? typeof command.prefixExecute === 'function'
             : true
