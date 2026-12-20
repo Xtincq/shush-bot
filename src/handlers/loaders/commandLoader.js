@@ -21,6 +21,7 @@ const ENABLED_COMMANDS = new Set([
     'suyu',
     'christina',
     'orange',
+    'uwuify',
 ]);
 
 // These commands work with the comma prefix only.
