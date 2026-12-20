@@ -37,6 +37,7 @@ import { isUwuifyEnabled } from '../services/uwuifyService.js';
 const uwuifyWebhooks = new Map();
 
 
+
 function uwuifyText(text) {
     let result = text
         .replace(/r/g, 'w')
@@ -61,10 +62,26 @@ function uwuifyText(text) {
         .replace(/cute/gi, 'kyoot')
         .replace(/love/gi, 'wuv');
 
-    result = result.replace(/!+/g, '!!');
+    const endings = [
+        ' nya~',
+        ' >w<',
+        ' uwu',
+        ' owo',
+        '!!',
+        ' hehe~',
+        ' :3',
+        ' ~w~',
+        ' rawr~',
+        ''
+    ];
 
-    return result.trim() + ' nya~ >w<';
+    const ending = endings[
+        Math.floor(Math.random() * endings.length)
+    ];
+
+    return result.trim() + ending;
 }
+
 
 
 async function getUwuifyWebhook(channel, client) {
