@@ -33,7 +33,6 @@ import { checkWelcomeReward } from '../services/welcomeRewardService.js';
 
 import { isUwuifyEnabled } from '../services/uwuifyService.js';
 
-// Convert ordinary text into uwu-style text.
 function uwuifyText(text) {
     return text
         .replace(/r/g, 'w')
@@ -48,9 +47,8 @@ function uwuifyText(text) {
 
 async function handleUwuifyMessage(message, client) {
     try {
-        if (!message.content?.trim()) return;
+        if (!message.content?.trim()) return false;
 
-        // Don't uwuify prefix commands.
         const guildConfig = await getGuildConfig(
             client,
             message.guild.id
@@ -58,8 +56,9 @@ async function handleUwuifyMessage(message, client) {
 
         const prefix = guildConfig?.prefix || getCommandPrefix();
 
+        // Never transform prefix commands.
         if (parsePrefixCommand(message.content, prefix)) {
-            return;
+            return false;
         }
 
         const enabled = await isUwuifyEnabled(
@@ -68,15 +67,15 @@ async function handleUwuifyMessage(message, client) {
             message.author.id
         );
 
-        if (!enabled) return;
+        if (!enabled) return false;
 
         const converted = uwuifyText(message.content);
 
-        const displayName =
-            message.member?.displayName || message.author.username;
+        const displayName = (
+            message.member?.displayName || message.author.username
+        ).replace(/[\r\n]/g, ' ');
 
-        // Explicitly identify this as a transformed message.
-        await message.channel.send({
+        const sentMessage = await message.channel.send({
             content:
                 `**uwuified message from ${displayName}:**\n` +
                 converted.slice(0, 1850),
@@ -85,11 +84,22 @@ async function handleUwuifyMessage(message, client) {
             },
         });
 
-        // Remove the original only after the transformed version is sent.
-        await message.delete();
+        try {
+            await message.delete();
+        } catch (error) {
+            logger.warn(
+                `Could not delete original message from ${message.author.tag}:`,
+                error
+            );
 
+            // Avoid leaving two versions if the original cannot be removed.
+            await sentMessage.delete().catch(() => {});
+        }
+
+        return true;
     } catch (error) {
         logger.error('Error processing uwuify message:', error);
+        return false;
     }
 }
 
@@ -102,7 +112,6 @@ export default {
                 return;
             }
 
-            // Record message activity for the Orbs system.
             try {
                 const orbResult = await recordOrbsMessage(
                     client,
@@ -119,17 +128,14 @@ export default {
                 logger.error('Error recording Orbs message:', error);
             }
 
-            // Check for silent welcome rewards.
             try {
                 await checkWelcomeReward(message, client);
             } catch (error) {
                 logger.error('Error checking welcome reward:', error);
             }
 
-            // Apply uwu mode to enabled members.
             await handleUwuifyMessage(message, client);
 
-            // Handle enabled prefix commands.
             await handlePrefixCommand(message, client);
 
         } catch (error) {
@@ -137,7 +143,6 @@ export default {
         }
     }
 };
-
 
 async function handlePrefixCommand(message, client) {
     try {
