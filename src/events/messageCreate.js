@@ -36,17 +36,36 @@ import { isUwuifyEnabled } from '../services/uwuifyService.js';
 // Reuse webhooks instead of creating one for every message.
 const uwuifyWebhooks = new Map();
 
+
 function uwuifyText(text) {
-    return text
+    let result = text
         .replace(/r/g, 'w')
         .replace(/l/g, 'w')
         .replace(/R/g, 'W')
         .replace(/L/g, 'W')
         .replace(/ove/gi, 'uv')
-        .replace(/n([aeiou])/gi, 'ny$1')
+        .replace(/you/gi, 'yu')
+        .replace(/your/gi, 'yur')
+        .replace(/you're/gi, 'yur')
+        .replace(/the/gi, 'da')
+        .replace(/this/gi, 'dis')
+        .replace(/that/gi, 'dat')
         .replace(/th/gi, 'd')
-        .trim() + ' >w<';
+        .replace(/n([aeiou])/gi, 'ny$1')
+        .replace(/my/gi, 'mai')
+        .replace(/friend/gi, 'fwiend')
+        .replace(/hello/gi, 'hewwo')
+        .replace(/hi\b/gi, 'hai')
+        .replace(/very/gi, 'vewy')
+        .replace(/small/gi, 'smol')
+        .replace(/cute/gi, 'kyoot')
+        .replace(/love/gi, 'wuv');
+
+    result = result.replace(/!+/g, '!!');
+
+    return result.trim() + ' nya~ >w<';
 }
+
 
 async function getUwuifyWebhook(channel, client) {
     const webhookChannel = channel.isThread()
