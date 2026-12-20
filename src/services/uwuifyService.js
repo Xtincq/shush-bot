@@ -46,20 +46,17 @@ export async function setUwuifyEnabled(
             updatedAt: Date.now(),
         });
 
-        if (saved === false) {
+        if (saved !== true) {
             throw new Error('Could not enable uwu mode.');
         }
 
         return true;
     }
 
-    if (typeof client.db.delete === 'function') {
-        await client.db.delete(key);
-    } else {
-        await client.db.set(key, {
-            enabled: false,
-            updatedAt: Date.now(),
-        });
+    const deleted = await client.db.delete(key);
+
+    if (deleted === false) {
+        throw new Error('Could not disable uwu mode.');
     }
 
     return false;
