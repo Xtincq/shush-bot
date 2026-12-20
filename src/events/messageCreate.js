@@ -33,6 +33,9 @@ import { checkWelcomeReward } from '../services/welcomeRewardService.js';
 
 import { isUwuifyEnabled } from '../services/uwuifyService.js';
 
+// Reuse webhooks instead of creating one for every message.
+const uwuifyWebhooks = new Map();
+
 function uwuifyText(text) {
     return text
         .replace(/r/g, 'w')
@@ -43,6 +46,41 @@ function uwuifyText(text) {
         .replace(/n([aeiou])/gi, 'ny$1')
         .replace(/th/gi, 'd')
         .trim() + ' >w<';
+}
+
+async function getUwuifyWebhook(channel, client) {
+    const webhookChannel = channel.isThread()
+        ? channel.parent
+        : channel;
+
+    if (!webhookChannel?.fetchWebhooks) {
+        throw new Error('This channel does not support webhooks.');
+    }
+
+    const cacheKey = webhookChannel.id;
+
+    if (uwuifyWebhooks.has(cacheKey)) {
+        return uwuifyWebhooks.get(cacheKey);
+    }
+
+    const webhooks = await webhookChannel.fetchWebhooks();
+
+    let webhook = webhooks.find(
+        hook =>
+            hook.name === 'cure uwuify' &&
+            hook.owner?.id === client.user.id
+    );
+
+    if (!webhook) {
+        webhook = await webhookChannel.createWebhook({
+            name: 'cure uwuify',
+            reason: 'Used to display uwuified member messages.',
+        });
+    }
+
+    uwuifyWebhooks.set(cacheKey, webhook);
+
+    return webhook;
 }
 
 async function handleUwuifyMessage(message, client) {
@@ -69,19 +107,34 @@ async function handleUwuifyMessage(message, client) {
 
         if (!enabled) return false;
 
-        const converted = uwuifyText(message.content);
+        const converted = uwuifyText(message.content).slice(0, 2000);
 
         const displayName = (
             message.member?.displayName || message.author.username
-        ).replace(/[\r\n]/g, ' ');
+        )
+            .replace(/[\r\n]/g, ' ')
+            .slice(0, 80);
 
-        const sentMessage = await message.channel.send({
-            content:
-                `**uwuified message from ${displayName}:**\n` +
-                converted.slice(0, 1850),
+        const avatarURL = message.author.displayAvatarURL({
+            extension: 'png',
+            size: 256,
+        });
+
+        const webhook = await getUwuifyWebhook(
+            message.channel,
+            client
+        );
+
+        const sentMessage = await webhook.send({
+            content: converted,
+            username: displayName,
+            avatarURL,
             allowedMentions: {
                 parse: [],
             },
+            ...(message.channel.isThread()
+                ? { threadId: message.channel.id }
+                : {}),
         });
 
         try {
@@ -92,7 +145,7 @@ async function handleUwuifyMessage(message, client) {
                 error
             );
 
-            // Avoid leaving two versions if the original cannot be removed.
+            // Avoid showing both versions if deletion fails.
             await sentMessage.delete().catch(() => {});
         }
 
