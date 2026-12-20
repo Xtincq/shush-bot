@@ -1,14 +1,18 @@
 
 import { Events } from 'discord.js';
 import { logger } from '../utils/logger.js';
+
 import { parsePrefixCommand } from '../utils/prefixParser.js';
+
 import {
     supportsPrefixExecution,
     executePrefixCommand,
     resolvePrefixAccessKey
 } from '../utils/messageAdapter.js';
+
 import { resolveCommandAlias } from '../config/commands/commandAliases.js';
 import { getGuildConfig } from '../services/config/guildConfig.js';
+
 import {
     getCommandPrefix,
     getBotMessage,
@@ -16,14 +20,78 @@ import {
     isCommandCategoryEnabled,
     isMaintenanceMode
 } from '../config/bot.js';
+
 import {
     enforceAbuseProtection,
     formatCooldownDuration
 } from '../utils/abuseProtection.js';
+
 import { createEmbed } from '../utils/embeds.js';
 import { isCommandEnabled } from '../services/commandAccessService.js';
 import { recordOrbsMessage } from '../services/orbsService.js';
 import { checkWelcomeReward } from '../services/welcomeRewardService.js';
+
+import { isUwuifyEnabled } from '../services/uwuifyService.js';
+
+// Convert ordinary text into uwu-style text.
+function uwuifyText(text) {
+    return text
+        .replace(/r/g, 'w')
+        .replace(/l/g, 'w')
+        .replace(/R/g, 'W')
+        .replace(/L/g, 'W')
+        .replace(/ove/gi, 'uv')
+        .replace(/n([aeiou])/gi, 'ny$1')
+        .replace(/th/gi, 'd')
+        .trim() + ' >w<';
+}
+
+async function handleUwuifyMessage(message, client) {
+    try {
+        if (!message.content?.trim()) return;
+
+        // Don't uwuify prefix commands.
+        const guildConfig = await getGuildConfig(
+            client,
+            message.guild.id
+        );
+
+        const prefix = guildConfig?.prefix || getCommandPrefix();
+
+        if (parsePrefixCommand(message.content, prefix)) {
+            return;
+        }
+
+        const enabled = await isUwuifyEnabled(
+            client,
+            message.guild.id,
+            message.author.id
+        );
+
+        if (!enabled) return;
+
+        const converted = uwuifyText(message.content);
+
+        const displayName =
+            message.member?.displayName || message.author.username;
+
+        // Explicitly identify this as a transformed message.
+        await message.channel.send({
+            content:
+                `**uwuified message from ${displayName}:**\n` +
+                converted.slice(0, 1850),
+            allowedMentions: {
+                parse: [],
+            },
+        });
+
+        // Remove the original only after the transformed version is sent.
+        await message.delete();
+
+    } catch (error) {
+        logger.error('Error processing uwuify message:', error);
+    }
+}
 
 export default {
     name: Events.MessageCreate,
@@ -57,6 +125,9 @@ export default {
             } catch (error) {
                 logger.error('Error checking welcome reward:', error);
             }
+
+            // Apply uwu mode to enabled members.
+            await handleUwuifyMessage(message, client);
 
             // Handle enabled prefix commands.
             await handlePrefixCommand(message, client);
@@ -104,7 +175,6 @@ async function handlePrefixCommand(message, client) {
             return;
         }
 
-        // Help is always available, regardless of category settings.
         if (
             !isHelpCommand &&
             !isCommandCategoryEnabled(command.category)
@@ -126,7 +196,6 @@ async function handlePrefixCommand(message, client) {
             return;
         }
 
-        // Help is also exempt from individual command restrictions.
         if (
             !isHelpCommand &&
             !(await isCommandEnabled(
