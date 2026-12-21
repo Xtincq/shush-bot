@@ -156,11 +156,11 @@ function createPageEmbed(targetUser, orbsData, page) {
 export default {
     data: new SlashCommandBuilder()
         .setName('cherries')
-        .setDescription('Check your Orbs balance')
+        .setDescription('Check your Cherries balance')
         .addUserOption(option =>
             option
                 .setName('user')
-                .setDescription('User to check Orbs for')
+                .setDescription('User to check Cherries for')
                 .setRequired(false)
         ),
 
