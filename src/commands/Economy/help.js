@@ -1,4 +1,3 @@
-
 import {
     SlashCommandBuilder,
     EmbedBuilder,
@@ -14,6 +13,11 @@ const HIDDEN_COMMANDS = new Set([
     'uwuify',
     'setupwelcome',
 ]);
+
+const CUSTOM_DESCRIPTIONS = {
+    cblacklist: 'Blacklists the user from earning Cherries.',
+    cunblacklist: 'Unblacklists the user from earning Cherries.',
+};
 
 async function handleHelp(target) {
     const client = target.client;
@@ -36,7 +40,7 @@ async function handleHelp(target) {
 
             return {
                 name: data.name,
-                description: data.description || 'No description available.',
+                description: CUSTOM_DESCRIPTIONS[data.name] || data.description || 'No description available.',
                 adminOnly: data.name === 'setupwelcome' || (
                     data.default_member_permissions
                         ? (
