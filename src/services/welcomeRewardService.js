@@ -62,13 +62,16 @@ export async function checkWelcomeReward(message, client) {
         return;
     }
 
-    const messageTime = message.createdTimestamp;
+    const currentTime = Date.now();
 
     const activeWindows = [...welcomeWindows.values()].filter(window =>
         window.guildId === message.guild.id &&
         window.channelId === message.channel.id &&
-        messageTime >= window.openedAt &&
-        messageTime < window.expiresAt
+        currentTime < window.expiresAt
+    );
+
+    logger.info(
+        `Welcome reward check: ${message.author.id} said "${content}". Matching windows: ${activeWindows.length}.`
     );
 
     for (const window of activeWindows) {
@@ -80,14 +83,12 @@ export async function checkWelcomeReward(message, client) {
                 window.newcomerId
             );
 
-            if (result.awarded > 0) {
-                logger.info(
-                    `User ${message.author.id} silently received ${result.awarded} welcome Orbs.`
-                );
-            }
+            logger.info(
+                `Welcome reward result for ${message.author.id}: ${result.awarded} cherries awarded. Already claimed: ${Boolean(result.alreadyClaimed)}. Blacklisted: ${Boolean(result.blacklisted)}.`
+            );
         } catch (error) {
             logger.error(
-                `Failed to award welcome Orbs to ${message.author.id}:`,
+                `Failed to award welcome reward to ${message.author.id}:`,
                 error
             );
         }
