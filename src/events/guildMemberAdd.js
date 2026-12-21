@@ -49,7 +49,7 @@ export default {
             openWelcomeRewardWindow(
                 guild.id,
                 user.id,
-                welcomeConfig?.channelId || '1580451047086751877'
+                welcomeConfig?.channelId || '1583654890129850418'
             );
 
             // Automatic role assignment.
