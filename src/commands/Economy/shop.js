@@ -503,9 +503,7 @@ export async function handleShopComponentInteraction(interaction) {
 
         const price = getShopPrice(item, isBooster);
 
-        const priceText = isBooster
-            ? `~~${item.price}~~ **${price}** ${SHOP_EMOJI}\n\n${WHITE_HEART} *5% server booster discount applied!*`
-            : `**${price}** ${SHOP_EMOJI}`;
+        const priceText = `${item.price}`;
 
         const purchaseToken = interaction.id;
 
