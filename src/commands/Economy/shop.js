@@ -13,6 +13,8 @@ import { getOrbsData } from '../../services/orbsService.js';
 import {
     getShopCatalog,
     getShopItem,
+    getShopPrice,
+    isServerBooster,
     createShopPurchase,
     updateShopPurchase,
 } from '../../services/shopService.js';
@@ -73,32 +75,45 @@ async function showShop(interaction) {
             interaction.user.id
         );
 
-        const items = getShopCatalog();
+        const isBooster = await isServerBooster(
+            interaction.client,
+            interaction.guild.id,
+            interaction.user.id
+        );
 
-        // Build the screenshot-inspired shop layout.
+        const items = getShopCatalog(isBooster);
+
         const shopLines = [
             `⠀ ⠀    　　　${CHERRY}   **cure shop**   ${SPARKLES1}　⠀⠀⠀⠀⠀　  　  　`,
             '',
             `⠀⠀⠀**your cherries:** ${balanceData.balance} ${SHOP_EMOJI}`,
             `⠀⠀⠀use your ${SHOP_EMOJI} *to redeem prizes!*`,
+            ...(isBooster
+                ? ['', `⠀⠀⠀${WHITE_HEART} **server booster discount: 5% off!**`]
+                : []),
             '',
-            ...items.map((item) =>
-                `${BLANK}   　　 ${WHITE_HEART}     ${BLANK} ${WHITE_DOT}${BLANK} **${item.name.toLowerCase()}**﹒${item.price}　੭`
-            ),
+            ...items.map((item) => {
+                const priceText = isBooster
+                    ? `~~${item.originalPrice}~~ **${item.price}**`
+                    : `${item.price}`;
+
+                return `${BLANK}   　　 ${WHITE_HEART}     ${BLANK} ${WHITE_DOT}${BLANK} **${item.name.toLowerCase()}**﹒${priceText}　੭`;
+            }),
         ];
 
         const embed = new EmbedBuilder()
             .setColor(SHOP_COLOR)
             .setDescription(shopLines.join('\n'));
 
-        // Purchase dropdown.
         const selectMenu = new StringSelectMenuBuilder()
             .setCustomId(`shop:select:${interaction.user.id}`)
             .setPlaceholder('select an item to purchase')
             .addOptions(
                 items.map((item) => ({
                     label: item.name,
-                    description: `${item.price} cherries`,
+                    description: isBooster
+                        ? `${item.price} cherries (5% booster discount)`
+                        : `${item.price} cherries`,
                     value: item.id,
                 }))
             );
@@ -141,6 +156,11 @@ async function notifyShopStaff(interaction, item, result) {
             throw new Error('Shop log channel is unavailable.');
         }
 
+        const order = result.order;
+        const finalPrice = order?.price ?? item.price;
+        const originalPrice = order?.originalPrice ?? item.price;
+        const discount = order?.boosterDiscount ?? 0;
+
         const orderEmbed = new EmbedBuilder()
             .setColor(SHOP_COLOR)
             .setTitle(
@@ -161,12 +181,14 @@ async function notifyShopStaff(interaction, item, result) {
                 },
                 {
                     name: 'price',
-                    value: `${item.price} ${SHOP_EMOJI}`,
+                    value: discount
+                        ? `~~${originalPrice}~~ **${finalPrice}** ${SHOP_EMOJI} (5% booster discount)`
+                        : `${finalPrice} ${SHOP_EMOJI}`,
                     inline: true,
                 },
                 {
                     name: 'order ID',
-                    value: `\`${result.order?.id || 'Unavailable'}\``,
+                    value: `\`${order?.id || 'Unavailable'}\``,
                     inline: false,
                 },
                 {
@@ -184,11 +206,11 @@ async function notifyShopStaff(interaction, item, result) {
             },
         });
 
-        if (result.order?.id && interaction.guildId) {
+        if (order?.id && interaction.guildId) {
             await updateShopPurchase(
                 interaction.client,
                 interaction.guildId,
-                result.order.id,
+                order.id,
                 {
                     logChannelId: logChannel.id,
                     logMessageId: logMessage.id,
@@ -293,7 +315,6 @@ async function handlePurchaseConfirmation(
             purchaseToken
         );
 
-        // Duplicate purchase protection.
         if (result.duplicate) {
             if (result.status === 'pending') {
                 await interaction.editReply({
@@ -316,15 +337,22 @@ async function handlePurchaseConfirmation(
             return;
         }
 
-        // Insufficient balance.
         if (
             !result.success &&
             result.reason === 'insufficient_balance'
         ) {
+            const isBooster = await isServerBooster(
+                interaction.client,
+                interaction.guildId,
+                interaction.user.id
+            );
+
+            const price = getShopPrice(item, isBooster);
+
             await interaction.editReply({
                 content:
                     `You don't have enough cherries for **${item.name}**.\n` +
-                    `You need ${item.price} ${SHOP_EMOJI}, ` +
+                    `You need ${price} ${SHOP_EMOJI}, ` +
                     `but you only have ${result.balance} ${SHOP_EMOJI}.`,
                 embeds: [],
                 components: [],
@@ -333,7 +361,6 @@ async function handlePurchaseConfirmation(
             return;
         }
 
-        // Payment verification issue.
         if (
             !result.success &&
             result.reason === 'needs_review'
@@ -355,7 +382,6 @@ async function handlePurchaseConfirmation(
             return;
         }
 
-        // General purchase failure.
         if (!result.success) {
             await interaction.editReply({
                 content:
@@ -367,12 +393,16 @@ async function handlePurchaseConfirmation(
             return;
         }
 
-        // Notify staff.
         const notificationSent = await notifyShopStaff(
             interaction,
             item,
             result
         );
+
+        const order = result.order;
+        const finalPrice = order?.price ?? item.price;
+        const originalPrice = order?.originalPrice ?? item.price;
+        const discount = order?.boosterDiscount ?? 0;
 
         let confirmation;
 
@@ -382,7 +412,10 @@ async function handlePurchaseConfirmation(
                 'Please contact an admin if you need assistance.';
         } else {
             confirmation =
-                `Purchase successful! **${item.name}** has been ordered.\n` +
+                `Purchase successful! **${item.name}** has been ordered for **${finalPrice} ${SHOP_EMOJI}**.\n` +
+                (discount
+                    ? `Your 5% server booster discount saved you ${originalPrice - finalPrice} cherries!\n`
+                    : '') +
                 '-# Please create a ticket with a __**screenshot**__ of your purchase.';
         }
 
@@ -433,7 +466,6 @@ export async function handleShopComponentInteraction(interaction) {
     const action = parts[1];
     const ownerId = parts[2];
 
-    // Only the person who opened the shop can use it.
     if (interaction.user.id !== ownerId) {
         await interaction.reply({
             content:
@@ -463,6 +495,18 @@ export async function handleShopComponentInteraction(interaction) {
             return true;
         }
 
+        const isBooster = await isServerBooster(
+            interaction.client,
+            interaction.guildId,
+            interaction.user.id
+        );
+
+        const price = getShopPrice(item, isBooster);
+
+        const priceText = isBooster
+            ? `~~${item.price}~~ **${price}** ${SHOP_EMOJI}\n\n${WHITE_HEART} *5% server booster discount applied!*`
+            : `**${price}** ${SHOP_EMOJI}`;
+
         const purchaseToken = interaction.id;
 
         const embed = new EmbedBuilder()
@@ -470,7 +514,7 @@ export async function handleShopComponentInteraction(interaction) {
             .setDescription(
                 `${WHITE_HEART} **confirm your purchase**\n\n` +
                 `You selected **${item.name}**.\n\n` +
-                `**Price:** ${item.price} ${SHOP_EMOJI}\n\n` +
+                `**Price:** ${priceText}\n\n` +
                 'Would you like to confirm this purchase?'
             )
             .setFooter({
