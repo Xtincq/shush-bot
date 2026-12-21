@@ -12,6 +12,7 @@ const HIDDEN_COMMANDS = new Set([
     'christina',
     'help',
     'uwuify',
+    'setupwelcome',
 ]);
 
 async function handleHelp(target) {
