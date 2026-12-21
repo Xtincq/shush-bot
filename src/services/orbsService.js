@@ -64,6 +64,12 @@ export async function getOrbsData(client, guildId, userId) {
                 (id) => typeof id === 'string'
             )
             : [],
+        
+        boostRewardClaims: Array.isArray(data?.boostRewardClaims)
+            ? data.boostRewardClaims.filter(
+                (id) => typeof id === 'string'
+            )
+            : [],
     };
 }
 
