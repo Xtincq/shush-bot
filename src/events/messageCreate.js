@@ -28,18 +28,17 @@ import {
 
 import { createEmbed } from '../utils/embeds.js';
 import { isCommandEnabled } from '../services/commandAccessService.js';
+
 import {
     recordOrbsMessage,
     awardBoostOrbs
 } from '../services/orbsService.js';
-import { checkWelcomeReward } from '../services/welcomeRewardService.js';
 
+import { checkWelcomeReward } from '../services/welcomeRewardService.js';
 import { isUwuifyEnabled } from '../services/uwuifyService.js';
 
 // Reuse webhooks instead of creating one for every message.
 const uwuifyWebhooks = new Map();
-
-
 
 function uwuifyText(text) {
     let result = text
@@ -84,8 +83,6 @@ function uwuifyText(text) {
 
     return result.trim() + ending;
 }
-
-
 
 async function getUwuifyWebhook(channel, client) {
     const webhookChannel = channel.isThread()
@@ -200,7 +197,42 @@ export default {
 
     async execute(message, client) {
         try {
-            if (message.author.bot || !message.guild) {
+            if (!message.guild) {
+                return;
+            }
+
+            // Handle server boost notifications before normal messages.
+            if (
+                message.type === MessageType.UserPremiumGuildSubscription
+            ) {
+                try {
+                    if (!message.author?.id || message.author.bot) {
+                        return;
+                    }
+
+                    const result = await awardBoostOrbs(
+                        client,
+                        message.guild.id,
+                        message.author.id,
+                        message.id
+                    );
+
+                    if (result.awarded > 0) {
+                        logger.info(
+                            `${message.author.tag} earned ${result.awarded} cherries for boosting! Total: ${result.balance}`
+                        );
+                    }
+                } catch (error) {
+                    logger.error(
+                        'Error awarding server boost cherries:',
+                        error
+                    );
+                }
+
+                return;
+            }
+
+            if (message.author.bot) {
                 return;
             }
 
