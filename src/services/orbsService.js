@@ -23,6 +23,37 @@ function getOrbsKey(guildId, userId) {
     return `temp:orbs:${guildId}:${userId}`;
 }
 
+function getCherryBlacklistKey(guildId, userId) {
+    return `temp:cherries:blacklist:${guildId}:${userId}`;
+}
+
+export async function isCherryBlacklisted(client, guildId, userId) {
+    const result = await client.db.get(
+        getCherryBlacklistKey(guildId, userId),
+        false
+    );
+
+    return result === true;
+}
+
+export async function setCherryBlacklist(
+    client,
+    guildId,
+    userId,
+    blacklisted
+) {
+    const saved = await client.db.set(
+        getCherryBlacklistKey(guildId, userId),
+        Boolean(blacklisted)
+    );
+
+    if (saved === false) {
+        throw new Error('Could not update cherry blacklist.');
+    }
+
+    return Boolean(blacklisted);
+}
+
 function getSessionKey(guildId, userId) {
     return `${guildId}:${userId}`;
 }
@@ -94,6 +125,18 @@ export async function awardBoostOrbs(
                 awarded: 0,
                 balance: data.balance,
                 alreadyClaimed: true,
+            };
+        }
+        
+        if (await isCherryBlacklisted(client, guildId, userId)) {
+            data.boostRewardClaims.push(boostMessageId);
+            await saveOrbsData(client, guildId, userId, data);
+        
+            return {
+                awarded: 0,
+                balance: data.balance,
+                alreadyClaimed: true,
+                blacklisted: true,
             };
         }
 
