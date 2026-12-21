@@ -21,6 +21,7 @@ const ENABLED_COMMANDS = new Set([
     'christina',
     'orange',
     'uwuify',
+    'testboost',
 ]);
 
 // These commands work with the comma prefix only.
