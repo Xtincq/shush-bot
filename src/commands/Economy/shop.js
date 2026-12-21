@@ -34,7 +34,7 @@ const SHOP_EMOJI = '<:curecoin:1583781818950221895>';
 const WHITE_DOT = '<:whitedot:1583781793146994840>';
 const BLANK = '<:blank:1583782925176934571>';
 
-const SHOP_LOG_CHANNEL_ID = '1582315439600701520';
+const SHOP_LOG_CHANNEL_ID = '1584405760442503188';
 
 const activePurchases = new Set();
 
