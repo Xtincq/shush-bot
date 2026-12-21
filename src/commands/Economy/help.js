@@ -11,6 +11,7 @@ const HIDDEN_COMMANDS = new Set([
     'orange',
     'christina',
     'help',
+    'uwuify',
 ]);
 
 async function handleHelp(target) {
@@ -35,12 +36,14 @@ async function handleHelp(target) {
             return {
                 name: data.name,
                 description: data.description || 'No description available.',
-                adminOnly: data.default_member_permissions
-                    ? (
-                        BigInt(data.default_member_permissions) &
-                        PermissionFlagsBits.Administrator
-                    ) !== 0n
-                    : false,
+                adminOnly: data.name === 'setupwelcome' || (
+                    data.default_member_permissions
+                        ? (
+                            BigInt(data.default_member_permissions) &
+                            PermissionFlagsBits.Administrator
+                        ) !== 0n
+                        : false
+                ),
             };
         })
         .filter(command => isAdmin || !command.adminOnly)
