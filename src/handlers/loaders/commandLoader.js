@@ -22,6 +22,8 @@ const ENABLED_COMMANDS = new Set([
     'orange',
     'uwuify',
     'testboost',
+    'cblacklist',
+    'cunblacklist',
 ]);
 
 // These commands work with the comma prefix only.
@@ -31,6 +33,8 @@ const PREFIX_ONLY_COMMANDS = new Set([
     'suyu',
     'christina',
     'orange',
+    'cblacklist',
+    'cunblacklist',
 ]);
 
 // Recursively find command files.
