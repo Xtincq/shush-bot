@@ -1,5 +1,5 @@
 
-import { Events } from 'discord.js';
+import { Events, MessageType } from 'discord.js';
 import { logger } from '../utils/logger.js';
 
 import { parsePrefixCommand } from '../utils/prefixParser.js';
@@ -28,7 +28,10 @@ import {
 
 import { createEmbed } from '../utils/embeds.js';
 import { isCommandEnabled } from '../services/commandAccessService.js';
-import { recordOrbsMessage } from '../services/orbsService.js';
+import {
+    recordOrbsMessage,
+    awardBoostOrbs
+} from '../services/orbsService.js';
 import { checkWelcomeReward } from '../services/welcomeRewardService.js';
 
 import { isUwuifyEnabled } from '../services/uwuifyService.js';
