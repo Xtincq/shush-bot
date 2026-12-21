@@ -377,13 +377,25 @@ export async function awardWelcomeOrbs(
             };
         }
 
+        if (await isCherryBlacklisted(client, guildId, userId)) {
+            data.welcomeRewardClaims.push(newcomerId);
+            await saveOrbsData(client, guildId, userId, data);
+
+            return {
+                awarded: 0,
+                balance: data.balance,
+                alreadyClaimed: true,
+                blacklisted: true,
+            };
+        }
+
         data.balance += WELCOME_REWARD;
         data.welcomeRewardClaims.push(newcomerId);
 
         await saveOrbsData(client, guildId, userId, data);
 
         logger.info(
-            `User ${userId} earned ${WELCOME_REWARD} welcome Orbs for welcoming ${newcomerId}.`
+            `User ${userId} earned ${WELCOME_REWARD} welcome cherries for welcoming ${newcomerId}.`
         );
 
         return {
@@ -408,8 +420,12 @@ export async function recordOrbsMessage(client, guildId, userId) {
             data.messages / MESSAGE_MILESTONE
         );
 
-        const awarded = (newMilestones - oldMilestones)
+        let awarded = (newMilestones - oldMilestones)
             * ORBS_PER_MILESTONE;
+
+        if (await isCherryBlacklisted(client, guildId, userId)) {
+            awarded = 0;
+        }
 
         data.balance += awarded;
 
@@ -450,6 +466,14 @@ async function addVoiceTime(client, guildId, userId, session, now) {
 
     if (elapsed === 0) return null;
 
+    // Do not count voice time earned while blacklisted.
+    if (await isCherryBlacklisted(client, guildId, userId)) {
+        return {
+            awarded: 0,
+            blacklisted: true,
+        };
+    }
+
     const data = await getOrbsData(client, guildId, userId);
 
     let awarded = 0;
@@ -477,6 +501,16 @@ async function addVoiceTime(client, guildId, userId, session, now) {
             data.inactiveVoiceMs %= INACTIVE_VOICE_INTERVAL_MS;
         }
     }
+
+    data.balance += awarded;
+
+    await saveOrbsData(client, guildId, userId, data);
+
+    return {
+        balance: data.balance,
+        awarded,
+    };
+}
 
     data.balance += awarded;
 
