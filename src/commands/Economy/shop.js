@@ -35,6 +35,7 @@ const WHITE_DOT = '<:whitedot:1583781793146994840>';
 const BLANK = '<:blank:1583782925176934571>';
 
 const SHOP_LOG_CHANNEL_ID = '1584405760442503188';
+const TICKET_CHANNEL_ID = '1571390089525723146';
 
 const activePurchases = new Set();
 
@@ -93,11 +94,7 @@ async function showShop(interaction) {
                 : []),
             '',
             ...items.map((item) => {
-                const priceText = isBooster
-                    ? `~~${item.originalPrice}~~ **${item.price}**`
-                    : `${item.price}`;
-
-                return `${BLANK}   　　 ${WHITE_HEART}     ${BLANK} ${WHITE_DOT}${BLANK} **${item.name.toLowerCase()}**﹒${priceText}　੭`;
+                return `${BLANK}   　　 ${WHITE_HEART}     ${BLANK} ${WHITE_DOT}${BLANK} **${item.name.toLowerCase()}**﹒${item.price}　੭`;
             }),
         ];
 
@@ -416,7 +413,7 @@ async function handlePurchaseConfirmation(
                 (discount
                     ? `Your 5% server booster discount saved you ${originalPrice - finalPrice} cherries!\n`
                     : '') +
-                `-# Please [open a ticket](https://discord.com/channels/${interaction.guildId}/1571390089525723146) with a __**screenshot**__ of your purchase.`;
+                `-# Please [open a ticket](https://discord.com/channels/${interaction.guildId}/${TICKET_CHANNEL_ID}) with a __**screenshot**__ of your purchase.`;
         }
 
         if (!notificationSent) {
@@ -503,7 +500,9 @@ export async function handleShopComponentInteraction(interaction) {
 
         const price = getShopPrice(item, isBooster);
 
-        const priceText = `${item.price}`;
+        const priceText = isBooster
+            ? `${price} ${SHOP_EMOJI}\n\n${WHITE_HEART} *5% server booster discount applied!*`
+            : `${price} ${SHOP_EMOJI}`;
 
         const purchaseToken = interaction.id;
 
