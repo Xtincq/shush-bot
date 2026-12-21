@@ -12,6 +12,7 @@ const HIDDEN_COMMANDS = new Set([
     'help',
     'uwuify',
     'setupwelcome',
+    'testboost',
 ]);
 
 const CUSTOM_DESCRIPTIONS = {
