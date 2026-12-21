@@ -2,13 +2,13 @@
 import { logger } from '../utils/logger.js';
 
 const MESSAGE_MILESTONE = 100;
-const ORBS_PER_MILESTONE = 10;
+const ORBS_PER_MILESTONE = 5;
 
 const ACTIVE_VOICE_INTERVAL_MS = 60 * 60 * 1000;
-const ACTIVE_VOICE_REWARD = 50;
+const ACTIVE_VOICE_REWARD = 15;
 
 const INACTIVE_VOICE_INTERVAL_MS = 4 * 60 * 60 * 1000;
-const INACTIVE_VOICE_REWARD = 75;
+const INACTIVE_VOICE_REWARD = 10;
 
 const WELCOME_REWARD = 12;
 const BOOST_REWARD = 75;
