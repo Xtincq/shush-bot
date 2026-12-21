@@ -1,8 +1,6 @@
 
 import {
     Events,
-    EmbedBuilder,
-    PermissionFlagsBits,
 } from 'discord.js';
 
 import { getGuildConfig } from '../services/config/guildConfig.js';
@@ -11,8 +9,6 @@ import {
     getWelcomeConfig,
     setBirthday as dbSetBirthday,
 } from '../utils/database.js';
-
-import { formatWelcomeMessage } from '../utils/welcome.js';
 
 import {
     logEvent,
@@ -26,79 +22,6 @@ import {
 
 import { openWelcomeRewardWindow } from '../services/welcomeRewardService.js';
 import { logger } from '../utils/logger.js';
-
-const DEFAULT_WELCOME_CHANNEL_ID = '1583654890129850418';
-
-const DEFAULT_WELCOME_MESSAGE =
-    '𓂃 ࣪⋆:love_letter:₊˚ ༘   welcome   to   ノ  **cure**  <a:0_winter_pxl2:1581844609172986502>\n\n<:emoji_225:1581856273022980256>  .°  ： {guild.count}   ◞   [guide](https://discord.com/channels/1565529813417205840/1565584141175619644) ◞ [help](https://discord.com/channels/1565529813417205840/1571390089525723146)\n\n> **invite**   your   friends   and   say   hi   to  **__us!__**';
-
-function isValidHttpUrl(value) {
-    try {
-        const url = new URL(value);
-        return ['http:', 'https:'].includes(url.protocol);
-    } catch {
-        return false;
-    }
-}
-
-
-function buildWelcomeEmbed(welcomeConfig, user, guild) {
-    const embedConfig = welcomeConfig?.welcomeEmbed || {};
-
-    const description = formatWelcomeMessage(
-        welcomeConfig?.welcomeMessage || DEFAULT_WELCOME_MESSAGE,
-        { user, guild }
-    );
-
-    const embed = new EmbedBuilder()
-        .setColor(embedConfig.color || '#ffffff')
-        .setDescription(description);
-
-    if (embedConfig.title?.trim()) {
-        embed.setTitle(
-            formatWelcomeMessage(embedConfig.title, { user, guild })
-        );
-    }
-
-    const footerText = embedConfig.footer?.trim() || '';
-    const footerIcon = embedConfig.footerIcon?.trim() || '';
-
-    if (footerText || (footerIcon && isValidHttpUrl(footerIcon))) {
-        embed.setFooter({
-            text: footerText
-                ? formatWelcomeMessage(footerText, { user, guild })
-                : '\u200B',
-            ...(footerIcon && isValidHttpUrl(footerIcon)
-                ? { iconURL: footerIcon }
-                : {}),
-        });
-    }
-
-    if (embedConfig.thumbnail !== false) {
-        if (
-            embedConfig.thumbnailUrl &&
-            isValidHttpUrl(embedConfig.thumbnailUrl)
-        ) {
-            embed.setThumbnail(embedConfig.thumbnailUrl);
-        } else {
-            embed.setThumbnail(
-                user.displayAvatarURL({
-                    extension: 'png',
-                    size: 256,
-                })
-            );
-        }
-    }
-
-    if (
-        welcomeConfig?.welcomeImage &&
-        isValidHttpUrl(welcomeConfig.welcomeImage)
-    ) {
-        embed.setImage(welcomeConfig.welcomeImage);
-    }
-
-    return embed;
-}
 
 export default {
     name: Events.GuildMemberAdd,
@@ -122,104 +45,12 @@ export default {
                 `guildMemberAdd triggered for ${user.tag} (${user.id})`
             );
 
-            // Send the configured welcome message.
-            try {
-                const welcomeChannelId =
-                    welcomeConfig?.channelId ||
-                    DEFAULT_WELCOME_CHANNEL_ID;
-
-                const channel = await guild.channels.fetch(
-                    welcomeChannelId
-                );
-
-                const me = guild.members.me ??
-                    await guild.members.fetchMe();
-
-                if (!channel || !channel.isTextBased() || !channel.send) {
-                    logger.warn(
-                        `Welcome channel ${welcomeChannelId} was not found or is not text-based.`
-                    );
-                } else {
-                    const permissions = channel.permissionsFor(me);
-
-                    if (
-                        !permissions?.has([
-                            PermissionFlagsBits.ViewChannel,
-                            PermissionFlagsBits.SendMessages,
-                            PermissionFlagsBits.EmbedLinks,
-                        ])
-                    ) {
-                        logger.warn(
-                            `Bot is missing permissions in welcome channel ${welcomeChannelId}.`
-                        );
-                    } else {
-                        const embed = buildWelcomeEmbed(
-                            welcomeConfig,
-                            user,
-                            guild
-                        );
-
-                        const shouldPing =
-                            welcomeConfig?.welcomeSetupComplete === true
-                                ? welcomeConfig.welcomePing === true
-                                : true;
-
-                        const customContent = welcomeConfig?.welcomeContent
-                            ? formatWelcomeMessage(
-                                welcomeConfig.welcomeContent,
-                                { user, guild }
-                            )
-                            : '';
-
-                        // Always include the new member's mention when ping is enabled.
-                        const messageContent = [
-                            shouldPing ? user.toString() : '',
-                            customContent,
-                        ]
-                            .filter(Boolean)
-                            .join('\n');
-
-                        const welcomeMessage = await channel.send({
-                            content: messageContent || undefined,
-                            embeds: [embed],
-                            allowedMentions: {
-                                users: shouldPing ? [user.id] : [],
-                            },
-                        });
-
-                        openWelcomeRewardWindow(
-                            guild.id,
-                            user.id,
-                            channel.id
-                        );
-
-                        logger.info(
-                            `Welcome message sent for ${user.tag}.`
-                        );
-
-                        // Always delete the welcome message after 10 seconds.
-                        setTimeout(async () => {
-                            try {
-                                await welcomeMessage.delete();
-
-                                logger.info(
-                                    `Welcome message deleted for ${user.tag}.`
-                                );
-                            } catch (error) {
-                                logger.warn(
-                                    'Could not delete welcome message:',
-                                    error
-                                );
-                            }
-                        }, 10_000);
-                    }
-                }
-            } catch (error) {
-                logger.error(
-                    'Welcome message failed:',
-                    error
-                );
-            }
+            // Open the welcome reward window without sending a welcome message.
+            openWelcomeRewardWindow(
+                guild.id,
+                user.id,
+                welcomeConfig?.channelId || '1580451047086751877'
+            );
 
             // Automatic role assignment.
             if (
