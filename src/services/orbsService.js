@@ -11,6 +11,7 @@ const INACTIVE_VOICE_INTERVAL_MS = 4 * 60 * 60 * 1000;
 const INACTIVE_VOICE_REWARD = 75;
 
 const WELCOME_REWARD = 12;
+const BOOST_REWARD = 75;
 
 const VOICE_CHECK_INTERVAL_MS = 60 * 1000;
 
@@ -64,6 +65,47 @@ export async function getOrbsData(client, guildId, userId) {
             )
             : [],
     };
+}
+
+/**
+ * Awards cherries once for each individual server boost notification.
+ */
+export async function awardBoostOrbs(
+    client,
+    guildId,
+    userId,
+    boostMessageId
+) {
+    if (!guildId || !userId || !boostMessageId) {
+        throw new Error('Missing information for boost reward.');
+    }
+
+    return runForUser(guildId, userId, async () => {
+        const data = await getOrbsData(client, guildId, userId);
+
+        if (data.boostRewardClaims.includes(boostMessageId)) {
+            return {
+                awarded: 0,
+                balance: data.balance,
+                alreadyClaimed: true,
+            };
+        }
+
+        data.balance += BOOST_REWARD;
+        data.boostRewardClaims.push(boostMessageId);
+
+        await saveOrbsData(client, guildId, userId, data);
+
+        logger.info(
+            `User ${userId} earned ${BOOST_REWARD} cherries for a server boost.`
+        );
+
+        return {
+            awarded: BOOST_REWARD,
+            balance: data.balance,
+            alreadyClaimed: false,
+        };
+    });
 }
 
 async function saveOrbsData(client, guildId, userId, data) {
