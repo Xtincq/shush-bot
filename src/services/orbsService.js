@@ -512,15 +512,6 @@ async function addVoiceTime(client, guildId, userId, session, now) {
     };
 }
 
-    data.balance += awarded;
-
-    await saveOrbsData(client, guildId, userId, data);
-
-    return {
-        balance: data.balance,
-        awarded,
-    };
-}
 
 export async function updateOrbsVoiceState(oldState, newState, client) {
     const member = newState.member || oldState.member;
