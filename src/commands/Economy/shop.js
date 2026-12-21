@@ -416,7 +416,7 @@ async function handlePurchaseConfirmation(
                 (discount
                     ? `Your 5% server booster discount saved you ${originalPrice - finalPrice} cherries!\n`
                     : '') +
-                '-# Please create a ticket with a __**screenshot**__ of your purchase.';
+                `-# Please [open a ticket](https://discord.com/channels/${interaction.guildId}/1571390089525723146) with a __**screenshot**__ of your purchase.`;
         }
 
         if (!notificationSent) {
