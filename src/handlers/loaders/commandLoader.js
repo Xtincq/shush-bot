@@ -21,7 +21,6 @@ const ENABLED_COMMANDS = new Set([
     'christina',
     'orange',
     'uwuify',
-    'testboost',
     'cblacklist',
     'cunblacklist',
 ]);
@@ -35,6 +34,7 @@ const PREFIX_ONLY_COMMANDS = new Set([
     'orange',
     'cblacklist',
     'cunblacklist',
+    'testboost',
 ]);
 
 // Recursively find command files.
