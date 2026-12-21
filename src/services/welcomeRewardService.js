@@ -2,7 +2,7 @@
 import { logger } from '../utils/logger.js';
 import { awardWelcomeOrbs } from './orbsService.js';
 
-const WELCOME_WINDOW_MS = 10_000;
+const WELCOME_WINDOW_MS = 15_000;
 
 const welcomeWindows = new Map();
 
