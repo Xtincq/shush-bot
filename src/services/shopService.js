@@ -5,6 +5,8 @@ import { purchaseOrbsWithOrder } from './orbsService.js';
 const SHOP_ORDER_PREFIX = (guildId) =>
     `guild:${guildId}:shop:purchase:`;
 
+const BOOSTER_DISCOUNT = 0.05;
+
 export const SHOP_ITEMS = [
     { id: 'pic_perms', name: 'pic perms', price: 150 },
     { id: 'custom_role', name: 'custom role', price: 350 },
@@ -49,8 +51,32 @@ function requirePersistentDatabase(client) {
     }
 }
 
-export function getShopCatalog() {
-    return SHOP_ITEMS.map((item) => ({ ...item }));
+export async function isServerBooster(client, guildId, userId) {
+    const guild =
+        client.guilds.cache.get(guildId) ||
+        await client.guilds.fetch(guildId);
+
+    const member = await guild.members.fetch(userId);
+
+    return Boolean(member.premiumSince);
+}
+
+export function getShopPrice(item, isBooster = false) {
+    if (!item) return 0;
+
+    if (!isBooster) {
+        return item.price;
+    }
+
+    return Math.floor(item.price * (1 - BOOSTER_DISCOUNT));
+}
+
+export function getShopCatalog(isBooster = false) {
+    return SHOP_ITEMS.map((item) => ({
+        ...item,
+        originalPrice: item.price,
+        price: getShopPrice(item, isBooster),
+    }));
 }
 
 export function getShopItem(itemId) {
@@ -89,6 +115,14 @@ export async function createShopPurchase(
         throw new Error('Invalid purchase confirmation ID.');
     }
 
+    const isBooster = await isServerBooster(
+        client,
+        guildId,
+        userId
+    );
+
+    const purchasePrice = getShopPrice(item, isBooster);
+
     const purchaseId = idempotencyKey || randomUUID();
     const key = getOrderKey(guildId, purchaseId);
     const now = Date.now();
@@ -100,7 +134,9 @@ export async function createShopPurchase(
         username,
         itemId: item.id,
         itemName: item.name,
-        price: item.price,
+        originalPrice: item.price,
+        price: purchasePrice,
+        boosterDiscount: isBooster ? 5 : 0,
         status: 'processing',
         createdAt: now,
         updatedAt: now,
@@ -116,7 +152,7 @@ export async function createShopPurchase(
         client,
         guildId,
         userId,
-        item.price,
+        purchasePrice,
 
         async () => {
             const saved = await client.db.set(key, order);
