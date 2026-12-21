@@ -1,223 +1,91 @@
-// messageAdapter.js
 
-import { mapArgumentsToOptions } from './prefixParser.js';
-import { createEmbed } from './embeds.js';
-import { handleInteractionError } from './errorHandler.js';
-import { logger } from './logger.js';
-import { InteractionHelper } from './interactionHelper.js';
-import { SLASH_ONLY_COMMANDS } from '../config/commands/prefixRestrictions.js';
-import { getCommandPrefix } from '../config/bot.js';
-import { ResponseCoordinator, buildPrefixUsage } from './responseCoordinator.js';
-import { enforceDefaultCommandPermissions } from './permissionGuard.js';
+import {
+    SlashCommandBuilder,
+    PermissionFlagsBits,
+} from 'discord.js';
 
-export { buildPrefixUsage };
+import { awardBoostOrbs } from '../../services/orbsService.js';
 
-function getCommandJson(commandData) {
-  return commandData?.toJSON ? commandData.toJSON() : commandData;
-}
+export default {
+    data: new SlashCommandBuilder()
+        .setName('testboost')
+        .setDescription('Temporarily test the server boost cherry reward.'),
 
-export function resolveSlashAccessKey(interaction) {
-  const subcommandGroup = interaction.options.getSubcommandGroup(false);
-  const subcommand = interaction.options.getSubcommand(false);
+    category: 'Economy',
 
-  if (subcommandGroup && subcommand) {
-    return `${interaction.commandName} ${subcommandGroup} ${subcommand}`;
-  }
-
-  if (subcommand) {
-    return `${interaction.commandName} ${subcommand}`;
-  }
-
-  return interaction.commandName;
-}
-
-export function resolvePrefixAccessKey(commandData, args) {
-  const options = mapArgumentsToOptions(args, commandData);
-  const subcommand = options.getSubcommand();
-  const subcommandGroup = options.getSubcommandGroup();
-  const commandName = getCommandJson(commandData)?.name;
-
-  if (!commandName) {
-    return null;
-  }
-
-  if (subcommandGroup && subcommand) {
-    return `${commandName} ${subcommandGroup} ${subcommand}`;
-  }
-
-  if (subcommand) {
-    return `${commandName} ${subcommand}`;
-  }
-
-  return commandName;
-}
-
-export function createMockInteraction(message, commandData, args) {
-  const options = mapArgumentsToOptions(args, commandData);
-  const commandStartTime = Date.now();
-
-  const mockInteraction = {
-    user: message.author,
-    member: message.member,
-    get memberPermissions() {
-      return message.member?.permissions ?? null;
-    },
-
-    channel: message.channel,
-    guild: message.guild,
-    guildId: message.guild?.id,
-
-    commandName: commandData?.name || null,
-    commandId: message.id,
-    id: message.id,
-
-    options: {
-      get: (name) => options.get(name),
-      getString: (name) => options.getString(name),
-      getUser: (name) => {
-        const userId = options.getUser(name);
-        if (!userId || !message.guild) return null;
-
-        const mentionMatch = userId.match(/<@!?(\d+)>/);
-        const id = mentionMatch ? mentionMatch[1] : userId;
-
-        const cachedMember = message.guild.members.cache.get(id);
-        if (cachedMember) {
-          return cachedMember.user;
+    async execute(interaction, guildConfig, client) {
+        if (!interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) {
+            return interaction.reply({
+                content: 'You need Administrator permissions to run this test.',
+                ephemeral: true,
+            });
         }
 
-        return {
-          id,
-          username: 'Unknown',
-          bot: false,
-          tag: 'Unknown#0000',
-        };
-      },
-      getMember: (name) => {
-        const userId = options.getUser(name);
-        if (!userId || !message.guild) return null;
+        const testId = 'cure-boost-reward-test-1';
 
-        const mentionMatch = userId.match(/<@!?(\d+)>/);
-        const id = mentionMatch ? mentionMatch[1] : userId;
+        try {
+            const result = await awardBoostOrbs(
+                client,
+                interaction.guildId,
+                interaction.user.id,
+                testId
+            );
 
-        return message.guild.members.cache.get(id) ?? null;
-      },
-      getChannel: (name) => {
-        const channelId = options.getString(name);
-        if (!channelId || !message.guild) return null;
+            if (result.alreadyClaimed) {
+                return interaction.reply({
+                    content: 'This test boost was already claimed. No extra cherries were awarded.',
+                    ephemeral: true,
+                });
+            }
 
-        const mentionMatch = channelId.match(/<#(\d+)>/);
-        const id = mentionMatch ? mentionMatch[1] : channelId;
+            return interaction.reply({
+                content: `Boost test successful! You received ${result.awarded} cherries. Your balance is now ${result.balance}.`,
+                ephemeral: true,
+            });
+        } catch (error) {
+            console.error('Boost test failed:', error);
 
-        return message.guild.channels.fetch(id).catch(() => null);
-      },
-      getRole: (name) => {
-        const roleId = options.getString(name);
-        if (!roleId || !message.guild) return null;
-
-        const mentionMatch = roleId.match(/<@&(\d+)>/);
-        const id = mentionMatch ? mentionMatch[1] : roleId;
-
-        return message.guild.roles.fetch(id).catch(() => null);
-      },
-      getInteger: (name) => options.getInteger(name),
-      getBoolean: (name) => options.getBoolean(name),
-      getSubcommand: () => options.getSubcommand(),
-      getSubcommandGroup: () => options.getSubcommandGroup(),
-      validateRequired: () => options.validateRequired(),
-      _hoistedOptions: args.map((arg, index) => ({
-        name: commandData?.options?.[index]?.name || `arg${index}`,
-        value: arg,
-        type: 3,
-      })),
+            return interaction.reply({
+                content: 'The boost test failed. Check the Railway logs.',
+                ephemeral: true,
+            });
+        }
     },
 
-    createdTimestamp: message.createdTimestamp,
-    createdAt: message.createdAt,
-    _commandStartTime: commandStartTime,
-    _isPrefixCommand: true,
+    async prefixExecute(interaction, guildConfig, client) {
+        if (!interaction.guild) return;
 
-    client: message.client,
+        if (!interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) {
+            return interaction.reply({
+                content: 'You need Administrator permissions to run this test.',
+            });
+        }
 
-    deferred: false,
-    replied: false,
-    _replyMessage: null,
+        const testId = 'cure-boost-reward-test-1';
 
-    deleteReply: async () => {
-      const replyMessage = coordinator.getReplyMessage();
-      if (replyMessage?.deletable) {
-        return replyMessage.delete();
-      }
-      if (message.deletable) {
-        return message.delete();
-      }
+        try {
+            const result = await awardBoostOrbs(
+                client,
+                interaction.guildId,
+                interaction.user.id,
+                testId
+            );
+
+            if (result.alreadyClaimed) {
+                return interaction.reply({
+                    content: 'This test boost was already claimed. No extra cherries were awarded.',
+                });
+            }
+
+            return interaction.reply({
+                content: `Boost test successful! You received ${result.awarded} cherries. Your balance is now ${result.balance}.`,
+            });
+        } catch (error) {
+            console.error('Boost test failed:', error);
+
+            return interaction.reply({
+                content: 'The boost test failed. Check the Railway logs.',
+            });
+        }
     },
-
-    fetchReply: async () => coordinator.getReplyMessage() || message,
-
-    ephemeral: false,
-    webhook: null,
-  };
-
-  const coordinator = ResponseCoordinator.attach(mockInteraction, { message });
-
-  mockInteraction.reply = (payload) => coordinator.respond(payload);
-  mockInteraction.editReply = (payload) => coordinator.edit(payload);
-  mockInteraction.followUp = (payload) => coordinator.followUp(payload);
-  mockInteraction.deferReply = () => coordinator.deferLocal();
-
-  InteractionHelper.patchInteractionResponses(mockInteraction);
-
-  return mockInteraction;
-}
-
-export function supportsPrefixExecution(command) {
-  if (command.prefixOnly === false || command.slashOnly === true) {
-    return false;
-  }
-
-  const commandName = command.data?.name?.toLowerCase();
-  if (commandName && SLASH_ONLY_COMMANDS.has(commandName)) {
-    return false;
-  }
-
-  if (command.prefixExecute) {
-    return true;
-  }
-
-  return !!command.execute;
-}
-
-export async function executePrefixCommand(command, message, args, client, prefixOverride = null, guildConfig = null) {
-  const mockInteraction = createMockInteraction(message, command.data, args);
-  const coordinator = mockInteraction._responseCoordinator;
-  const prefix = prefixOverride || getCommandPrefix();
-
-  try {
-    const permissionAllowed = await enforceDefaultCommandPermissions(mockInteraction, command, {
-      source: 'messageAdapter.executePrefixCommand',
-      guildConfig,
-    });
-    if (!permissionAllowed) {
-      return;
-    }
-
-    const validation = mockInteraction.options.validateRequired();
-    if (!validation.valid) {
-      await coordinator.respondUsageFromCommand(prefix, command.data, validation);
-      return;
-    }
-
-    if (command.prefixExecute) {
-      await command.prefixExecute(mockInteraction, guildConfig, client);
-    } else {
-      await command.execute(mockInteraction, guildConfig, client);
-    }
-  } catch (error) {
-    await handleInteractionError(mockInteraction, error, {
-      type: 'prefix_command',
-      command: command.data?.name,
-      source: 'messageAdapter.executePrefixCommand',
-    });
-  }
-}
+};
