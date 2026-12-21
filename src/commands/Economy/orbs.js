@@ -16,7 +16,7 @@ import {
 import { InteractionHelper } from '../../utils/interactionHelper.js';
 import { getOrbsData } from '../../services/orbsService.js';
 
-const SHOP_EMOJI = '<:curecoin:1582325642995957770>';
+const SHOP_EMOJI = '<:curecoin:1583781818950221895>';
 
 const ACTIVE_VOICE_INTERVAL_MS = 60 * 60 * 1000;
 const INACTIVE_VOICE_INTERVAL_MS = 4 * 60 * 60 * 1000;
