@@ -32,8 +32,6 @@ const PREFIX_ONLY_COMMANDS = new Set([
     'suyu',
     'christina',
     'orange',
-    'cblacklist',
-    'cunblacklist',
     'testboost',
 ]);
 
