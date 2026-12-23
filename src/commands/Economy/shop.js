@@ -33,6 +33,7 @@ const WHITE_HEART = '<:whiteheart:1583781044338040933>';
 const SHOP_EMOJI = '<:curecoin:1583781818950221895>';
 const WHITE_DOT = '<:whitedot:1583781793146994840>';
 const BLANK = '<:blank:1583782925176934571>';
+const CIRCLE = '<:circle:1583779394139324516>';
 
 const SHOP_LOG_CHANNEL_ID = '1584405760442503188';
 const TICKET_CHANNEL_ID = '1571390089525723146';
@@ -85,16 +86,12 @@ async function showShop(interaction) {
         const items = getShopCatalog(isBooster);
 
         const shopLines = [
-            `⠀ ⠀    　　　${CHERRY}   **cure shop**   ${SPARKLES1}　⠀⠀⠀⠀⠀　  　  　`,
+            `⠀　  　  　  　  　${CHERRY}   **cure shop**   ${SPARKLES1}　  　  　  　`,
             '',
-            `⠀⠀⠀**your cherries:** ${balanceData.balance} ${SHOP_EMOJI}`,
-            `⠀⠀⠀use your ${SHOP_EMOJI} *to redeem prizes!*`,
-            ...(isBooster
-                ? ['', `⠀⠀⠀${WHITE_HEART} **server booster discount: 5% off!**`]
-                : []),
+            `⠀⠀⠀**your cherries**: ${balanceData.balance} ${SHOP_EMOJI} ⠀⠀⠀*use your ${SHOP_EMOJI} to redeem prizes!*`,
             '',
             ...items.map((item) => {
-                return `${BLANK}   　　 ${WHITE_HEART}     ${BLANK} ${WHITE_DOT}${BLANK} **${item.name.toLowerCase()}**﹒${item.price}　੭`;
+                return `${CIRCLE}       　**${item.name.toLowerCase()}**﹒${item.price}　੭`;
             }),
         ];
 
