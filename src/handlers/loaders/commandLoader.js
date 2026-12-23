@@ -13,6 +13,7 @@ const ENABLED_COMMANDS = new Set([
     'cgive',
     'cremove',
     'cleaderboard',
+    'creset',
     'help',
     'shop',
     'corder',
