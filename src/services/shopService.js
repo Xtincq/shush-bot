@@ -14,9 +14,9 @@ export const SHOP_ITEMS = [
     { id: 'bundle', name: 'bundle', price: 1500 },
     { id: 'robux_1000', name: '1000 robux', price: 1700 },
     { id: 'nitro_10', name: '$10 nitro', price: 1900 },
-    { id: 'gift_card_10', name: '$10 gift card', price: 1000 },
-    { id: 'gift_card_20', name: '$20 gift card', price: 2500 },
-    { id: 'gift_card_30', name: '$30 gift card', price: 5000 },
+    { id: 'gift_card_10', name: '$10 gift card', price: 2000 },
+    { id: 'gift_card_20', name: '$20 gift card', price: 3800 },
+    { id: 'gift_card_30', name: '$30 gift card', price: 4400 },
 ];
 
 function getOrderKey(guildId, purchaseId) {
