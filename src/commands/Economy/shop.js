@@ -88,7 +88,8 @@ async function showShop(interaction) {
         const shopLines = [
             `⠀　  　  　  　  　${CHERRY}   **cure shop**   ${SPARKLES1}　  　  　  　`,
             '',
-            `⠀⠀⠀**your cherries**: ${balanceData.balance} ${SHOP_EMOJI} ⠀⠀⠀*use your ${SHOP_EMOJI} to redeem prizes!*`,
+            `⠀⠀⠀**your cherries**: ${balanceData.balance} ${SHOP_EMOJI}`,
+            `⠀⠀⠀*use your ${SHOP_EMOJI} to redeem prizes!*`,
             '',
             ...items.map((item) => {
                 return `${CIRCLE}       　**${item.name.toLowerCase()}**﹒${item.price}　੭`;
