@@ -1,4 +1,3 @@
-
 import { readdir } from 'fs/promises';
 import { join, dirname, relative } from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
@@ -13,6 +12,7 @@ const ENABLED_COMMANDS = new Set([
     'cherries',
     'cgive',
     'cremove',
+    'cleaderboard',
     'help',
     'shop',
     'corder',
@@ -36,7 +36,6 @@ const PREFIX_ONLY_COMMANDS = new Set([
 ]);
 
 // Recursively find command files.
-// The modules folder is intentionally ignored.
 async function getCommandFiles(directory) {
     const entries = await readdir(directory, {
         withFileTypes: true,
@@ -129,7 +128,6 @@ export async function loadCommands(client) {
 }
 
 // Convert loaded commands into Discord API payloads.
-// Prefix-only commands are deliberately excluded.
 export function collectCommandPayloads(client) {
     const commands = [];
     const registeredNames = new Set();
