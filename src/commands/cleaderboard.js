@@ -7,9 +7,9 @@ import {
     ComponentType,
 } from 'discord.js';
 
-import { withErrorHandling } from '../../utils/errorHandler.js';
-import { InteractionHelper } from '../../utils/interactionHelper.js';
-import { getOrbsData } from '../../services/orbsService.js';
+import { withErrorHandling } from '../utils/errorHandler.js';
+import { InteractionHelper } from '../utils/interactionHelper.js';
+import { getOrbsData } from '../services/orbsService.js';
 
 const SHOP_EMOJI = '<:curecoin:1583781818950221895>';
 const SHOP_COLOR = 0x4B0000;
