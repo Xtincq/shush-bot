@@ -51,6 +51,7 @@ export const commandAliases = {
     'cgive': 'cgive',
     'cremove': 'cremove',
     'cherries': 'cherries',
+    'clb': 'cleaderboard',
 
     'user': 'userinfo',
     'avatar': 'avatar',
