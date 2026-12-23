@@ -179,6 +179,19 @@ async function saveOrbsData(client, guildId, userId, data) {
     }
 }
 
+export async function resetOrbs(client, guildId, userId) {
+    return runForUser(guildId, userId, async () => {
+        const data = await getOrbsData(client, guildId, userId);
+
+        data.balance = 0;
+        data.lifetimeEarned = 0;
+
+        await saveOrbsData(client, guildId, userId, data);
+
+        return true;
+    });
+}
+
 export async function giveOrbs(client, guildId, userId, amount) {
     if (!Number.isSafeInteger(amount) || amount <= 0) {
         throw new Error('Amount must be a positive whole number.');
