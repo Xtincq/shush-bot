@@ -192,6 +192,40 @@ export async function resetOrbs(client, guildId, userId) {
     });
 }
 
+export async function resetAllOrbs(client, guildId) {
+    const prefix = `temp:orbs:${guildId}:`;
+    const keys = await client.db.list(prefix);
+
+    if (!Array.isArray(keys)) {
+        throw new Error('Could not retrieve cherry records.');
+    }
+
+    let resetCount = 0;
+
+    for (const key of keys) {
+        const match = key.match(
+            new RegExp(`^temp:orbs:${guildId}:(\\d+)$`)
+        );
+
+        if (!match) continue;
+
+        const userId = match[1];
+
+        await runForUser(guildId, userId, async () => {
+            const data = await getOrbsData(client, guildId, userId);
+
+            data.balance = 0;
+            data.lifetimeEarned = 0;
+
+            await saveOrbsData(client, guildId, userId, data);
+        });
+
+        resetCount++;
+    }
+
+    return resetCount;
+}
+
 export async function giveOrbs(client, guildId, userId, amount) {
     if (!Number.isSafeInteger(amount) || amount <= 0) {
         throw new Error('Amount must be a positive whole number.');
