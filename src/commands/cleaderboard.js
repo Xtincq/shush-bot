@@ -18,17 +18,16 @@ const THUMBNAIL_URL =
 
 const PAGE_SIZE = 10;
 
-function createLeaderboardEmbed(entries, page, totalPages, type) {
+function createLeaderboardEmbed(entries, type) {
     const isLifetime = type === 'lifetime';
 
     const description = entries.length
         ? entries.map((entry, index) => {
-            const rank = (page * PAGE_SIZE) + index + 1;
             const amount = isLifetime
                 ? entry.lifetimeEarned
                 : entry.balance;
 
-            return `**${rank}.** ${entry.name} — **${amount}** ${SHOP_EMOJI}`;
+            return `**${index + 1}.** ${entry.name} — **${amount}** ${SHOP_EMOJI}`;
         }).join('\n')
         : 'No one has earned any cherries yet!';
 
@@ -42,23 +41,18 @@ function createLeaderboardEmbed(entries, page, totalPages, type) {
         .setDescription(description)
         .setThumbnail(THUMBNAIL_URL)
         .setFooter({
-            text: `page ${page + 1}/${totalPages} • ${isLifetime ? 'all-time net worth' : 'current cherries'}`,
+            text: isLifetime
+                ? 'page 2/2 • all-time net worth'
+                : 'page 1/2 • current cherries',
         });
 }
 
-function createButtons(page, totalPages) {
+function createButtons(type) {
     return new ActionRowBuilder().addComponents(
         new ButtonBuilder()
-            .setCustomId('cleaderboard_previous')
-            .setEmoji('◀️')
+            .setCustomId('cleaderboard_switch')
+            .setEmoji(type === 'balance' ? '▶️' : '◀️')
             .setStyle(ButtonStyle.Secondary)
-            .setDisabled(page === 0),
-
-        new ButtonBuilder()
-            .setCustomId('cleaderboard_next')
-            .setEmoji('▶️')
-            .setStyle(ButtonStyle.Secondary)
-            .setDisabled(page === totalPages - 1)
     );
 }
 
@@ -100,44 +94,21 @@ export default {
 
         const currentEntries = entries
             .filter(entry => entry.balance > 0)
-            .sort((a, b) => b.balance - a.balance);
+            .sort((a, b) => b.balance - a.balance)
+            .slice(0, PAGE_SIZE);
 
         const lifetimeEntries = entries
             .filter(entry => entry.lifetimeEarned > 0)
-            .sort((a, b) => b.lifetimeEarned - a.lifetimeEarned);
+            .sort((a, b) => b.lifetimeEarned - a.lifetimeEarned)
+            .slice(0, PAGE_SIZE);
 
-        let currentPage = 0;
         let currentType = 'balance';
-
-        function getPageEntries() {
-            const list = currentType === 'lifetime'
-                ? lifetimeEntries
-                : currentEntries;
-
-            return list.slice(
-                currentPage * PAGE_SIZE,
-                (currentPage + 1) * PAGE_SIZE
-            );
-        }
-
-        function getTotalPages() {
-            const list = currentType === 'lifetime'
-                ? lifetimeEntries
-                : currentEntries;
-
-            return Math.max(1, Math.ceil(list.length / PAGE_SIZE));
-        }
 
         const message = await InteractionHelper.safeEditReply(interaction, {
             embeds: [
-                createLeaderboardEmbed(
-                    getPageEntries(),
-                    currentPage,
-                    getTotalPages(),
-                    currentType
-                ),
+                createLeaderboardEmbed(currentEntries, currentType),
             ],
-            components: [createButtons(currentPage, getTotalPages())],
+            components: [createButtons(currentType)],
         });
 
         const collector = message.createMessageComponentCollector({
@@ -155,30 +126,19 @@ export default {
 
             await button.deferUpdate();
 
-            const totalPages = getTotalPages();
+            currentType = currentType === 'balance'
+                ? 'lifetime'
+                : 'balance';
 
-            if (button.customId === 'cleaderboard_next') {
-                if (currentPage < totalPages - 1) {
-                    currentPage++;
-                }
-            }
-
-            if (button.customId === 'cleaderboard_previous') {
-                if (currentPage > 0) {
-                    currentPage--;
-                }
-            }
+            const selectedEntries = currentType === 'lifetime'
+                ? lifetimeEntries
+                : currentEntries;
 
             await InteractionHelper.safeEditReply(interaction, {
                 embeds: [
-                    createLeaderboardEmbed(
-                        getPageEntries(),
-                        currentPage,
-                        getTotalPages(),
-                        currentType
-                    ),
+                    createLeaderboardEmbed(selectedEntries, currentType),
                 ],
-                components: [createButtons(currentPage, getTotalPages())],
+                components: [createButtons(currentType)],
             });
         });
 
