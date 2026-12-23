@@ -52,6 +52,7 @@ export const commandAliases = {
     'cremove': 'cremove',
     'cherries': 'cherries',
     'clb': 'cleaderboard',
+    'creset'; 'creset',
 
     'user': 'userinfo',
     'avatar': 'avatar',
