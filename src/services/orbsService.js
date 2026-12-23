@@ -1,4 +1,3 @@
-
 import { logger } from '../utils/logger.js';
 
 const MESSAGE_MILESTONE = 100;
@@ -83,9 +82,21 @@ export async function getOrbsData(client, guildId, userId) {
         null
     );
 
+    const balance = Math.max(0, Number(data?.balance) || 0);
+    const hasLifetimeEarned =
+        data &&
+        Object.prototype.hasOwnProperty.call(data, 'lifetimeEarned') &&
+        Number.isFinite(Number(data.lifetimeEarned)) &&
+        Number(data.lifetimeEarned) >= 0;
+
     return {
         messages: Math.max(0, Number(data?.messages) || 0),
-        balance: Math.max(0, Number(data?.balance) || 0),
+        balance,
+        // Existing users start with their current balance as their initial
+        // lifetime total. Future rewards are added permanently.
+        lifetimeEarned: hasLifetimeEarned
+            ? Math.floor(Number(data.lifetimeEarned))
+            : balance,
         voiceMinutes: Math.max(0, Number(data?.voiceMinutes) || 0),
         activeVoiceMs: Math.max(0, Number(data?.activeVoiceMs) || 0),
         inactiveVoiceMs: Math.max(0, Number(data?.inactiveVoiceMs) || 0),
@@ -95,7 +106,6 @@ export async function getOrbsData(client, guildId, userId) {
                 (id) => typeof id === 'string'
             )
             : [],
-        
         boostRewardClaims: Array.isArray(data?.boostRewardClaims)
             ? data.boostRewardClaims.filter(
                 (id) => typeof id === 'string'
@@ -127,11 +137,11 @@ export async function awardBoostOrbs(
                 alreadyClaimed: true,
             };
         }
-        
+
         if (await isCherryBlacklisted(client, guildId, userId)) {
             data.boostRewardClaims.push(boostMessageId);
             await saveOrbsData(client, guildId, userId, data);
-        
+
             return {
                 awarded: 0,
                 balance: data.balance,
@@ -141,6 +151,7 @@ export async function awardBoostOrbs(
         }
 
         data.balance += BOOST_REWARD;
+        data.lifetimeEarned += BOOST_REWARD;
         data.boostRewardClaims.push(boostMessageId);
 
         await saveOrbsData(client, guildId, userId, data);
@@ -177,6 +188,7 @@ export async function giveOrbs(client, guildId, userId, amount) {
         const data = await getOrbsData(client, guildId, userId);
 
         data.balance += amount;
+        data.lifetimeEarned += amount;
 
         await saveOrbsData(client, guildId, userId, data);
 
@@ -390,6 +402,7 @@ export async function awardWelcomeOrbs(
         }
 
         data.balance += WELCOME_REWARD;
+        data.lifetimeEarned += WELCOME_REWARD;
         data.welcomeRewardClaims.push(newcomerId);
 
         await saveOrbsData(client, guildId, userId, data);
@@ -428,6 +441,7 @@ export async function recordOrbsMessage(client, guildId, userId) {
         }
 
         data.balance += awarded;
+        data.lifetimeEarned += awarded;
 
         await saveOrbsData(client, guildId, userId, data);
 
@@ -503,6 +517,7 @@ async function addVoiceTime(client, guildId, userId, session, now) {
     }
 
     data.balance += awarded;
+    data.lifetimeEarned += awarded;
 
     await saveOrbsData(client, guildId, userId, data);
 
@@ -511,7 +526,6 @@ async function addVoiceTime(client, guildId, userId, session, now) {
         awarded,
     };
 }
-
 
 export async function updateOrbsVoiceState(oldState, newState, client) {
     const member = newState.member || oldState.member;
