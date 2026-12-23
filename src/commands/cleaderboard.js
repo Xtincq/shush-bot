@@ -104,14 +104,16 @@ export default {
 
         let currentType = 'balance';
 
-        const message = await InteractionHelper.safeEditReply(interaction, {
-            embeds: [
-                createLeaderboardEmbed(currentEntries, currentType),
-            ],
-            components: [createButtons(currentType)],
-        });
-
-        const collector = message.createMessageComponentCollector({
+        await InteractionHelper.safeEditReply(interaction, {
+                embeds: [
+                    createLeaderboardEmbed(currentEntries, currentType),
+                ],
+                components: [createButtons(currentType)],
+            });
+            
+            const message = await interaction.fetchReply();
+            
+            const collector = message.createMessageComponentCollector({
             componentType: ComponentType.Button,
             time: 120000,
         });
