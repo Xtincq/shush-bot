@@ -105,7 +105,7 @@ function createPageEmbed(targetUser, orbsData, page) {
             },
             {
                 name: '**reward**:',
-                value: `10 ${SHOP_EMOJI}`
+                value: `5 ${SHOP_EMOJI}`
             }
         );
     }
@@ -123,7 +123,7 @@ function createPageEmbed(targetUser, orbsData, page) {
             },
             {
                 name: '**reward**:',
-                value: `50 ${SHOP_EMOJI}`
+                value: `7 ${SHOP_EMOJI}`
             }
         );
     }
@@ -141,7 +141,7 @@ function createPageEmbed(targetUser, orbsData, page) {
             },
             {
                 name: '**reward**:',
-                value: `75 ${SHOP_EMOJI}`
+                value: `10 ${SHOP_EMOJI}`
             }
         );
     }
