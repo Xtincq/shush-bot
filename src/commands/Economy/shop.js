@@ -92,7 +92,7 @@ async function showShop(interaction) {
             `⠀⠀⠀*use your ${SHOP_EMOJI} to redeem prizes!*`,
             '',
             ...items.map((item) => {
-                return `${BLANK}${CIRCLE}       　**${item.name.toLowerCase()}**﹒${item.price}　੭`;
+                return `${BLANK}${BLANK}${CIRCLE}       　**${item.name.toLowerCase()}**﹒${item.price}　੭`;
             }),
         ];
 
