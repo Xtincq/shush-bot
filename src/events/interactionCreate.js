@@ -28,9 +28,14 @@ import { isCommandEnabled } from '../services/commandAccessService.js';
 import { resolveSlashAccessKey } from '../utils/messageAdapter.js';
 import { ResponseCoordinator } from '../utils/responseCoordinator.js';
 import { enforceDefaultCommandPermissions } from '../utils/permissionGuard.js';
+
 import {
     handleShopComponentInteraction,
 } from '../commands/Economy/shop.js';
+
+import {
+    handleConfessionInteraction,
+} from '../commands/Economy/confession.js';
 
 function withTraceContext(context = {}, traceContext = {}) {
     return {
@@ -46,7 +51,38 @@ export default {
     name: Events.InteractionCreate,
 
     async execute(interaction, client) {
-        // Handle shop dropdowns and buttons before filtering other interactions.
+        // Handle confession modals and report buttons.
+        if (
+            interaction.isModalSubmit() ||
+            interaction.isButton()
+        ) {
+            try {
+                const handled =
+                    await handleConfessionInteraction(interaction);
+
+                if (handled) {
+                    return;
+                }
+            } catch (error) {
+                logger.error('Confession interaction error:', error);
+
+                if (!interaction.replied && !interaction.deferred) {
+                    await interaction.reply({
+                        content: 'Something went wrong with the confession system. Please try again.',
+                        ephemeral: true,
+                    }).catch((replyError) => {
+                        logger.error(
+                            'Could not respond to confession interaction:',
+                            replyError
+                        );
+                    });
+                }
+
+                return;
+            }
+        }
+
+        // Handle existing shop dropdowns and buttons.
         if (
             interaction.isStringSelectMenu() ||
             interaction.isButton()
