@@ -16,7 +16,7 @@ const ENABLED_COMMANDS = new Set([
     'creset',
     'help',
     'shop',
-    'confession'
+    'confession',
     'corder',
     'evvy',
     'suyu',
