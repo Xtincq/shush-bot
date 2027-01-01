@@ -581,20 +581,57 @@ class PostgreSQLDatabase {
     }
 
     async increment(key, amount = 1) {
-        try {
-            if (!this.isAvailable()) {
-                return amount;
-            }
-
-            const currentValue = await this.get(key, 0);
-            const newValue = (typeof currentValue === 'number' ? currentValue : 0) + amount;
-            await this.set(key, newValue);
-            return newValue;
-        } catch (error) {
-            logger.error(`Error incrementing key ${key}:`, error);
-            return amount;
+    try {
+        if (!this.isAvailable()) {
+            throw new Error('PostgreSQL is unavailable.');
         }
+
+        if (!Number.isSafeInteger(amount)) {
+            throw new Error('Increment amount must be a safe integer.');
+        }
+
+        const canonicalKey = canonicalizeKey(key);
+        const parsedKey = parseKey(canonicalKey);
+
+        // Atomic increment for temp-backed keys.
+        if (parsedKey.type === 'temp' || isTempBackedType(parsedKey.type)) {
+            const result = await this.pool.query(
+                `INSERT INTO ${pgConfig.tables.temp_data} (key, value, expires_at)
+                 VALUES ($1, to_jsonb($2::bigint), NULL)
+                 ON CONFLICT (key)
+                 DO UPDATE SET
+                    value = to_jsonb(
+                        CASE
+                            WHEN jsonb_typeof(${pgConfig.tables.temp_data}.value) = 'number'
+                            THEN (${pgConfig.tables.temp_data}.value #>> '{}')::bigint
+                            ELSE 0
+                        END + $2::bigint
+                    ),
+                    expires_at = NULL
+                 RETURNING value`,
+                [parsedKey.fullKey, amount]
+            );
+
+            return Number(result.rows[0].value);
+        }
+
+        // Preserve the existing behavior for other key types.
+        const currentValue = await this.get(key, 0);
+        const newValue =
+            (typeof currentValue === 'number' ? currentValue : 0) + amount;
+
+        const saved = await this.set(key, newValue);
+
+        if (!saved) {
+            throw new Error(`Could not increment key: ${key}`);
+        }
+
+        return newValue;
+    } catch (error) {
+        logger.error(`Error incrementing key ${key}:`, error);
+        throw error;
     }
+}
 
     async decrement(key, amount = 1) {
         try {
